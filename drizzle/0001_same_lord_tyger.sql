@@ -1,0 +1,1 @@
+ALTER TABLE `providers` ADD `last_sync_meta_json` text;

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -19,18 +19,31 @@ function utcDateString(d = new Date()): string {
   return d.toISOString().slice(0, 10);
 }
 
-function noonUtc(dateStr: string): Date {
-  return new Date(`${dateStr}T12:00:00.000Z`);
+/**
+ * Parse OpenRouter activity dates (`YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS`)
+ * to noon UTC; returns null if invalid.
+ */
+function noonUtc(dateStr: string | null | undefined): Date | null {
+  if (!dateStr) return null;
+  const day = dateStr.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const d = new Date(`${day}T12:00:00.000Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function activityDay(dateStr: string | null | undefined): string {
+  return dateStr?.trim().slice(0, 10) ?? "unknown";
 }
 
 function activityExternalId(row: OpenRouterActivityItem): string {
   const endpoint = row.endpoint_id ?? "na";
-  return `openrouter:activity:${row.date}:${row.model}:${endpoint}`;
+  const date = activityDay(row.date);
+  const model = row.model ?? "unknown";
+  return `openrouter:activity:${date}:${model}:${endpoint}`;
 }
 
-function keyDailyExternalId(keyLabel: string, date: string): string {
-  const label = keyLabel || "default";
-  return `openrouter:key-daily:${label}:${date}`;
+function keyDailyExternalId(date: string): string {
+  return `openrouter:key-daily:${date}`;
 }
 
 function upsertUsageEvent(row: {
@@ -44,6 +57,9 @@ function upsertUsageEvent(row: {
   externalId: string;
   tags: UsageTags;
 }) {
+  if (Number.isNaN(row.occurredAt.getTime())) {
+    throw new Error(`Invalid occurredAt for ${row.externalId}`);
+  }
   const hot = hotTagsFrom(row.tags);
   db.insert(usageEvents)
     .values({
@@ -70,6 +86,7 @@ function upsertUsageEvent(row: {
         outputTokens: row.outputTokens,
         units: row.units,
         tagsJson: row.tags,
+        providerId: row.providerId,
         ...hot,
       },
     })
@@ -84,6 +101,7 @@ export type OpenRouterSyncResult = {
   usageDaily: number;
   usageMonthly: number;
   activityRows: number;
+  skippedActivityRows: number;
   usedKeyDailyFallback: boolean;
   credits:
     | { totalCredits: number; totalUsage: number; remaining: number }
@@ -119,15 +137,21 @@ export async function syncOpenRouterProvider(
     });
 
     let activityRows = 0;
+    let skippedActivityRows = 0;
     let usedKeyDailyFallback = false;
 
     if (activity && activity.length > 0) {
       for (const row of activity) {
+        const occurredAt = noonUtc(row.date);
+        if (!occurredAt || !row.model) {
+          skippedActivityRows += 1;
+          continue;
+        }
         upsertUsageEvent({
           providerId: provider.id,
           model: row.model,
           costUsd: row.usage ?? 0,
-          occurredAt: noonUtc(row.date),
+          occurredAt,
           inputTokens: row.prompt_tokens ?? null,
           outputTokens: row.completion_tokens ?? null,
           units: row.requests ?? null,
@@ -136,17 +160,25 @@ export async function syncOpenRouterProvider(
         });
         activityRows += 1;
       }
+      if (activityRows === 0) {
+        usedKeyDailyFallback = true;
+      }
     } else {
       usedKeyDailyFallback = true;
+    }
+
+    if (usedKeyDailyFallback) {
+      const day = utcDateString(now);
+      const occurredAt = noonUtc(day)!;
       upsertUsageEvent({
         providerId: provider.id,
         model: null,
         costUsd: keyInfo.usage_daily ?? 0,
-        occurredAt: noonUtc(utcDateString(now)),
+        occurredAt,
         inputTokens: null,
         outputTokens: null,
         units: null,
-        externalId: keyDailyExternalId(provider.keyLabel, utcDateString(now)),
+        externalId: keyDailyExternalId(day),
         tags: mergeTags(tags, { feature: "key_daily_rollup" }),
       });
     }
@@ -162,24 +194,34 @@ export async function syncOpenRouterProvider(
       })
       .run();
 
+    const isManagementKey = Boolean(keyInfo.is_management_key);
     db.update(providers)
       .set({
         lastSyncAt: now,
         lastSyncError: null,
+        lastSyncMetaJson: {
+          isManagementKey,
+          usedKeyDailyFallback,
+          activityRows,
+          usageDaily: keyInfo.usage_daily,
+          usageMonthly: keyInfo.usage_monthly,
+        },
         updatedAt: now,
-        keyLabel: provider.keyLabel || keyInfo.label || "",
+        // Keep our stable connection keyLabel — do not adopt OpenRouter's display label
+        // (that was creating duplicate provider rows on "Replace key").
       })
       .where(eq(providers.id, provider.id))
       .run();
 
     return {
       providerId: provider.id,
-      keyLabel: provider.keyLabel || keyInfo.label || "",
-      isManagementKey: Boolean(keyInfo.is_management_key),
+      keyLabel: provider.keyLabel,
+      isManagementKey,
       balanceUsd,
       usageDaily: keyInfo.usage_daily,
       usageMonthly: keyInfo.usage_monthly,
       activityRows,
+      skippedActivityRows,
       usedKeyDailyFallback,
       credits: credits
         ? {
@@ -215,49 +257,34 @@ function resolveBalanceUsd(
   return null;
 }
 
-/** Connect or update the primary OpenRouter connection. */
+/** Connect or update the single primary OpenRouter connection. */
 export function upsertOpenRouterConnection(input: {
   encryptedApiKey: string;
   keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
-  const keyLabel = input.keyLabel ?? "";
-  const existing = db
-    .select()
-    .from(providers)
-    .where(
-      and(
-        eq(providers.slug, OPENROUTER_SLUG),
-        keyLabel === ""
-          ? eq(providers.keyLabel, "")
-          : eq(providers.keyLabel, keyLabel),
-      ),
-    )
-    .get();
-
-  // Prefer empty keyLabel row as the primary connection.
-  const primary =
-    existing ??
-    (keyLabel === ""
-      ? db
-          .select()
-          .from(providers)
-          .where(and(eq(providers.slug, OPENROUTER_SLUG), eq(providers.keyLabel, "")))
-          .get()
-      : undefined);
-
   const now = new Date();
+  const primary = getPrimaryOpenRouterProvider();
+
   if (primary) {
+    // Delete duplicates first so normalizing keyLabel to "" cannot UNIQUE-fail.
+    dedupeOpenRouterProviders(primary.id);
+
     db.update(providers)
       .set({
         encryptedApiKey: input.encryptedApiKey,
         displayName: input.displayName ?? primary.displayName,
         defaultTagsJson: input.defaultTags ?? primary.defaultTagsJson,
+        // Stable connection id — never store OpenRouter's key display label here.
+        keyLabel: "",
+        lastSyncError: null,
+        lastSyncMetaJson: null,
         updatedAt: now,
       })
       .where(eq(providers.id, primary.id))
       .run();
+
     return db.select().from(providers).where(eq(providers.id, primary.id)).get()!;
   }
 
@@ -267,7 +294,7 @@ export function upsertOpenRouterConnection(input: {
       slug: OPENROUTER_SLUG,
       displayName: input.displayName ?? "OpenRouter",
       encryptedApiKey: input.encryptedApiKey,
-      keyLabel,
+      keyLabel: "",
       defaultTagsJson: input.defaultTags ?? {
         source: "provider_sync",
         project: "jobsync",
@@ -279,30 +306,60 @@ export function upsertOpenRouterConnection(input: {
   return inserted;
 }
 
-/** Sync every OpenRouter provider row that has a key. */
+function dedupeOpenRouterProviders(keepId: number) {
+  const dupes = db
+    .select()
+    .from(providers)
+    .where(and(eq(providers.slug, OPENROUTER_SLUG), ne(providers.id, keepId)))
+    .all();
+
+  for (const d of dupes) {
+    db.update(usageEvents)
+      .set({ providerId: keepId })
+      .where(eq(usageEvents.providerId, d.id))
+      .run();
+    db.update(balances)
+      .set({ providerId: keepId })
+      .where(eq(balances.providerId, d.id))
+      .run();
+    db.delete(providers).where(eq(providers.id, d.id)).run();
+  }
+}
+
+/** Sync the primary OpenRouter connection only. */
 export async function syncAllOpenRouterProviders(): Promise<OpenRouterSyncResult[]> {
+  const primary = getPrimaryOpenRouterProvider();
+  if (!primary?.encryptedApiKey) return [];
+
+  dedupeOpenRouterProviders(primary.id);
+  if (primary.keyLabel !== "") {
+    db.update(providers)
+      .set({ keyLabel: "", updatedAt: new Date() })
+      .where(eq(providers.id, primary.id))
+      .run();
+  }
+  return [await syncOpenRouterProvider(primary.id)];
+}
+
+/**
+ * Prefer the OpenRouter row that already has keyLabel "" (current replace target),
+ * else the newest row with a key, else oldest.
+ */
+export function getPrimaryOpenRouterProvider() {
   const rows = db
     .select()
     .from(providers)
     .where(eq(providers.slug, OPENROUTER_SLUG))
-    .all()
-    .filter((p) => p.encryptedApiKey);
+    .all();
+  if (rows.length === 0) return undefined;
 
-  const results: OpenRouterSyncResult[] = [];
-  for (const row of rows) {
-    results.push(await syncOpenRouterProvider(row.id));
-  }
-  return results;
-}
+  const emptyLabel = rows.find((r) => r.keyLabel === "" && r.encryptedApiKey);
+  if (emptyLabel) return emptyLabel;
 
-/** Helper for tests / scripts: find primary OpenRouter row. */
-export function getPrimaryOpenRouterProvider() {
-  return (
-    db
-      .select()
-      .from(providers)
-      .where(and(eq(providers.slug, OPENROUTER_SLUG), eq(providers.keyLabel, "")))
-      .get() ??
-    db.select().from(providers).where(eq(providers.slug, OPENROUTER_SLUG)).get()
-  );
+  const withKey = rows
+    .filter((r) => r.encryptedApiKey)
+    .sort((a, b) => b.id - a.id);
+  if (withKey[0]) return withKey[0];
+
+  return rows.sort((a, b) => a.id - b.id)[0];
 }

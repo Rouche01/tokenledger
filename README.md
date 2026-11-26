@@ -63,4 +63,5 @@ OPENROUTER_API_KEY=sk-or-v1-... npm run sync:openrouter -- --from-env
 - Scaffold + Node 26 lock
 - Schema migrated (tags + `unit_type`)
 - OpenRouter connect/sync live
-- Next: dashboard UI
+- Dashboard on `/` (MTD, burn, balances, explore filters, connect/sync)
+- Next: OpenAI / Anthropic / Gemini sync

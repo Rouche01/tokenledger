@@ -69,5 +69,6 @@ export async function GET() {
     defaultTags: row.defaultTagsJson,
     lastSyncAt: row.lastSyncAt,
     lastSyncError: row.lastSyncError,
+    lastSyncMeta: row.lastSyncMetaJson,
   });
 }

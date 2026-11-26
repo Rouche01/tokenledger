@@ -65,6 +65,14 @@ export const providers = sqliteTable(
       .default({}),
     lastSyncAt: integer("last_sync_at", { mode: "timestamp_ms" }),
     lastSyncError: text("last_sync_error"),
+    /** Last successful sync diagnostics (management key, rollup fallback, …). */
+    lastSyncMetaJson: text("last_sync_meta_json", { mode: "json" }).$type<{
+      isManagementKey?: boolean;
+      usedKeyDailyFallback?: boolean;
+      activityRows?: number;
+      usageDaily?: number;
+      usageMonthly?: number;
+    }>(),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(nowMs),

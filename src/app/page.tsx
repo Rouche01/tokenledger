@@ -1,24 +1,32 @@
-export default function Home() {
+import { Suspense } from "react";
+
+import { DashboardPanel } from "@/components/dashboard/dashboard-panel";
+
+export default function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ provider?: string; project?: string; model?: string }>;
+}) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <p className="text-sm font-medium tracking-wide text-zinc-500 uppercase">
-        Tokenledger
-      </p>
-      <h1 className="text-3xl font-semibold tracking-tight text-zinc-950">
-        Personal AI spend, one ledger.
-      </h1>
-      <p className="max-w-prose text-base leading-7 text-zinc-600">
-        Track usage across OpenRouter, OpenAI, Anthropic, Gemini, and later Fal
-        / Replicate. Tag by project and source. Budget alerts and low-balance
-        nudges come next.
-      </p>
-      <ul className="space-y-2 text-sm text-zinc-600">
-        <li>Local-first — SQLite in <code className="rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-xs">data/</code></li>
-        <li>Scaffold ready — schema and OpenRouter sync are next</li>
-        <li>
-          Run <code className="rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-xs">npm run dev</code> on localhost
-        </li>
-      </ul>
+    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+      <header className="mb-10 flex flex-col gap-2 border-b border-ink/10 pb-6">
+        <p className="text-xs font-medium tracking-[0.2em] text-accent-deep uppercase">
+          Tokenledger
+        </p>
+        <h1 className="font-display text-3xl tracking-tight text-ink sm:text-4xl">
+          Spend at a glance
+        </h1>
+        <p className="max-w-2xl text-sm leading-6 text-ink-muted">
+          Multi-provider AI costs, tagged by project. Connect keys in the
+          dashboard — they stay encrypted in local SQLite.
+        </p>
+      </header>
+
+      <Suspense
+        fallback={<p className="text-sm text-ink-muted">Loading spend data…</p>}
+      >
+        <DashboardPanel searchParams={searchParams} />
+      </Suspense>
     </main>
   );
 }
