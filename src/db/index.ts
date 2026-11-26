@@ -7,9 +7,9 @@ import * as schema from "./schema";
 
 function resolveDbPath() {
   const configured = process.env.DATABASE_URL ?? "./data/tokenledger.db";
-  return path.isAbsolute(configured)
-    ? configured
-    : path.join(process.cwd(), configured);
+  if (path.isAbsolute(configured)) return configured;
+  // Keep SQLite under ./data so Turbopack does not trace the whole repo.
+  return path.join(/*turbopackIgnore: true*/ process.cwd(), configured);
 }
 
 const dbPath = resolveDbPath();
