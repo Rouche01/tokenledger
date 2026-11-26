@@ -72,6 +72,29 @@ ANTHROPIC_ADMIN_API_KEY=sk-ant-admin01-... npm run sync:anthropic -- --from-env
 GEMINI_API_KEY=AIza... npm run sync:gemini -- --from-env
 ```
 
+## Tagged ingest (CLI + API)
+
+For agents/scripts when provider sync has no tags (Ollama, local tools, custom wrappers):
+
+```bash
+# Write straight to SQLite (server not required)
+npm run ingest -- --provider ollama --model llama3.2 --project voltmem --cost 0
+npm run ingest -- --provider anthropic --model claude-sonnet-4 --project stylens \
+  --input-tokens 1200 --output-tokens 400 --agent style-analysis --feature tryon
+
+# Or POST to the running app
+curl -s -X POST http://127.0.0.1:3000/api/ingest \
+  -H 'content-type: application/json' \
+  -d '{"provider":"ollama","model":"llama3.2","project":"voltmem","costUsd":0,"source":"agent"}'
+
+# Batch
+curl -s -X POST http://127.0.0.1:3000/api/ingest \
+  -H 'content-type: application/json' \
+  -d '{"events":[{"provider":"fal","model":"fal-ai/…","project":"stylens","feature":"segment","unitType":"image","units":1,"costUsd":0.02}]}'
+```
+
+Project presets: `jobsync`, `stylens`, `relay-os`, `voltmem`. If a matching provider connection exists, its `defaultTags` merge in. Omit `costUsd` to estimate from tokens (rough). Optional `TOKENLEDGER_INGEST_SECRET` gates the HTTP API.
+
 ## Scripts
 
 | Script | Purpose |
@@ -84,6 +107,7 @@ GEMINI_API_KEY=AIza... npm run sync:gemini -- --from-env
 | `npm run sync:openai` | Sync OpenAI org costs from DB |
 | `npm run sync:anthropic` | Sync Anthropic cost report from DB |
 | `npm run sync:gemini` | Verify Gemini key (no usage pull) |
+| `npm run ingest` | Log a tagged usage event to SQLite |
 | `npm run alerts:check` | Evaluate budgets / low balance / spikes |
 | `npm run alerts:test-telegram` | Send a sample Telegram message via Notifier |
 | `… -- --from-env` | One-shot seed key from env then sync |
@@ -127,5 +151,6 @@ curl -s -X POST http://127.0.0.1:3000/api/cron/sync \
 - Schema migrated (tags + `unit_type`)
 - OpenRouter / OpenAI / Anthropic / Gemini connect + sync
 - Budgets + pluggable alerts (Telegram / webhook)
+- Tagged ingest API + CLI (`project` presets for jobsync / stylens / relay-os / voltmem)
 - Dashboard on `/` (spend, connections, budgets & alerts)
-- Next: tagged ingest API + CLI
+- Next: dashboard rollup UX (Flowstep) or Fal / Replicate / Jina

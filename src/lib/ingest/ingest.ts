@@ -1,0 +1,182 @@
+import { createHash, randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+
+import { db } from "@/db";
+import {
+  providers,
+  UNIT_TYPES,
+  type UnitType,
+  type UsageTags,
+} from "@/db/schema";
+import { mergeTags } from "@/db/tags";
+import { upsertUsageEvent } from "@/lib/providers/shared";
+
+import {
+  PROVIDER_DEFAULT_PROJECT,
+  resolveProjectPreset,
+} from "./defaults";
+import { estimateCostUsd } from "./pricing";
+
+export type IngestEventInput = {
+  provider: string;
+  model?: string | null;
+  costUsd?: number | null;
+  occurredAt?: string | Date | null;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  unitType?: UnitType | null;
+  units?: number | null;
+  externalId?: string | null;
+  /** Optional provider key_label to pull connection defaultTags. */
+  keyLabel?: string | null;
+  tags?: UsageTags | null;
+  /** Shorthand → tags.project via PROJECT_PRESETS. */
+  project?: string | null;
+  source?: string | null;
+  agent?: string | null;
+  feature?: string | null;
+  team?: string | null;
+  customer?: string | null;
+};
+
+export type IngestEventResult = {
+  provider: string;
+  externalId: string;
+  costUsd: number;
+  model: string | null;
+  tags: UsageTags;
+  providerId: number | null;
+};
+
+function parseOccurredAt(value: string | Date | null | undefined): Date {
+  if (!value) return new Date();
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) throw new Error("Invalid occurredAt");
+    return value;
+  }
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) throw new Error(`Invalid occurredAt: ${value}`);
+  return d;
+}
+
+function ensureExternalId(
+  provider: string,
+  externalId: string | null | undefined,
+  seed: unknown,
+): string {
+  if (externalId?.trim()) return externalId.trim();
+  const hash = createHash("sha256")
+    .update(JSON.stringify(seed))
+    .digest("hex")
+    .slice(0, 16);
+  return `ingest:${provider}:${hash}:${randomUUID().slice(0, 8)}`;
+}
+
+function findProvider(slug: string, keyLabel?: string | null) {
+  const label = keyLabel ?? "";
+  const exact = db
+    .select()
+    .from(providers)
+    .where(and(eq(providers.slug, slug), eq(providers.keyLabel, label)))
+    .get();
+  if (exact) return exact;
+  if (label !== "") {
+    return db
+      .select()
+      .from(providers)
+      .where(and(eq(providers.slug, slug), eq(providers.keyLabel, "")))
+      .get();
+  }
+  return db.select().from(providers).where(eq(providers.slug, slug)).get();
+}
+
+export function ingestEvent(input: IngestEventInput): IngestEventResult {
+  const provider = input.provider.trim().toLowerCase();
+  if (!provider) throw new Error("provider is required");
+
+  const connection = findProvider(provider, input.keyLabel);
+  const providerFallbackProject = PROVIDER_DEFAULT_PROJECT[provider];
+
+  // Defaults → connection → presets → explicit fields → tags object (last wins)
+  const tags = mergeTags(
+    mergeTags(
+      mergeTags(
+        providerFallbackProject ? { project: providerFallbackProject } : {},
+        connection?.defaultTagsJson,
+      ),
+      resolveProjectPreset(input.project ?? undefined),
+    ),
+    mergeTags(
+      {
+        source: input.source ?? undefined,
+        agent: input.agent ?? undefined,
+        feature: input.feature ?? undefined,
+        team: input.team ?? undefined,
+        customer: input.customer ?? undefined,
+      },
+      {
+        ...(input.tags ?? {}),
+        source: input.source ?? input.tags?.source ?? "cli",
+        ...(input.project
+          ? resolveProjectPreset(input.project)
+          : input.tags?.project
+            ? { project: input.tags.project }
+            : {}),
+      },
+    ),
+  );
+
+  const model = input.model ?? null;
+  const inputTokens = input.inputTokens ?? null;
+  const outputTokens = input.outputTokens ?? null;
+
+  let costUsd = input.costUsd;
+  if (costUsd == null || Number.isNaN(Number(costUsd))) {
+    costUsd = estimateCostUsd({ model, inputTokens, outputTokens });
+  } else {
+    costUsd = Number(costUsd);
+  }
+
+  const unitType: UnitType =
+    input.unitType && (UNIT_TYPES as readonly string[]).includes(input.unitType)
+      ? input.unitType
+      : "tokens";
+
+  const occurredAt = parseOccurredAt(input.occurredAt);
+  const externalId = ensureExternalId(provider, input.externalId, {
+    provider,
+    model,
+    costUsd,
+    occurredAt: occurredAt.toISOString(),
+    inputTokens,
+    outputTokens,
+    tags,
+  });
+
+  upsertUsageEvent({
+    providerSlug: provider,
+    providerId: connection?.id ?? null,
+    model,
+    costUsd,
+    occurredAt,
+    inputTokens,
+    outputTokens,
+    unitType,
+    units: input.units ?? null,
+    externalId,
+    tags,
+  });
+
+  return {
+    provider,
+    externalId,
+    costUsd,
+    model,
+    tags,
+    providerId: connection?.id ?? null,
+  };
+}
+
+export function ingestEvents(events: IngestEventInput[]): IngestEventResult[] {
+  return events.map((e) => ingestEvent(e));
+}

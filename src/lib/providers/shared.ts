@@ -34,7 +34,7 @@ export function startOfUtcDaySeconds(daysAgo: number, now = new Date()): number 
 
 export function upsertUsageEvent(row: {
   providerSlug: string;
-  providerId: number;
+  providerId?: number | null;
   model: string | null;
   costUsd: number;
   occurredAt: Date;
@@ -50,9 +50,10 @@ export function upsertUsageEvent(row: {
   }
   const hot = hotTagsFrom(row.tags);
   const unitType = row.unitType ?? "tokens";
+  const providerId = row.providerId ?? null;
   db.insert(usageEvents)
     .values({
-      providerId: row.providerId,
+      providerId,
       provider: row.providerSlug,
       model: row.model,
       costUsd: row.costUsd,
@@ -76,7 +77,7 @@ export function upsertUsageEvent(row: {
         unitType,
         units: row.units ?? null,
         tagsJson: row.tags,
-        providerId: row.providerId,
+        providerId,
         ...hot,
       },
     })
