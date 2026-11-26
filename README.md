@@ -85,6 +85,7 @@ GEMINI_API_KEY=AIza... npm run sync:gemini -- --from-env
 | `npm run sync:anthropic` | Sync Anthropic cost report from DB |
 | `npm run sync:gemini` | Verify Gemini key (no usage pull) |
 | `npm run alerts:check` | Evaluate budgets / low balance / spikes |
+| `npm run alerts:test-telegram` | Send a sample Telegram message via Notifier |
 | `… -- --from-env` | One-shot seed key from env then sync |
 
 ## Budgets & alerts (pluggable Notifier)
@@ -106,6 +107,11 @@ curl -s -X POST http://127.0.0.1:3000/api/alerts/rules \
 curl -s -X POST http://127.0.0.1:3000/api/alerts/run
 # or
 npm run alerts:check
+
+# One-shot Telegram ping (uses a saved telegram rule, or TELEGRAM_* env)
+npm run alerts:test-telegram
+# TELEGRAM_CHAT_ID=123 npm run alerts:test-telegram
+# npm run alerts:test-telegram -- --chat-id=123 --message="hello"
 ```
 
 **Cron** (sync all providers + run alerts):
