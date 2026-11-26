@@ -89,13 +89,17 @@ export async function getProjectFilterAttribution(
   return attributionModeFromHasIngest(hasIngestInScope(scoped));
 }
 
+/**
+ * Wallet / money-health metrics. Always all-sources (sync + ingest).
+ * Do not compare these 1:1 to Explore → By project under hybrid attribution:
+ * project totals prefer ingest and drop sync once ingest exists for that project.
+ */
 export async function getOverviewMetrics() {
   await connection();
   const now = new Date();
   const mtdStart = startOfUtcMonth(now);
   const last7 = daysAgoUtc(7, now);
 
-  // Money health: all sources (sync + ingest). Do not apply hybrid here.
   const mtd = db
     .select({
       total: sql<number>`coalesce(sum(${usageEvents.costUsd}), 0)`,

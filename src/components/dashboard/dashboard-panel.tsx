@@ -83,17 +83,17 @@ export async function DashboardPanel({
         <Stat
           label="Month to date"
           value={formatUsd(overview.mtdSpend)}
-          hint={`${overview.mtdEvents} events`}
+          hint={`${overview.mtdEvents} events · all sources`}
         />
         <Stat
           label="7-day burn / day"
           value={formatUsdCompact(overview.burnPerDay)}
-          hint={`${formatUsd(overview.weekSpend)} last 7d`}
+          hint={`${formatUsd(overview.weekSpend)} last 7d · wallet`}
         />
         <Stat
           label="Projected month"
           value={formatUsd(overview.projectedMonth)}
-          hint="from 7-day pace"
+          hint="from 7-day pace · wallet"
         />
         <Stat
           label="OpenRouter balance"
@@ -102,10 +102,10 @@ export async function DashboardPanel({
           }
           hint={
             openrouterKeys.length > 1
-              ? `${openrouterKeys.length} keys`
+              ? `${openrouterKeys.length} keys · prepaid`
               : openrouterKeys[0]?.observedAt
-                ? `as of ${openrouterKeys[0].observedAt.toISOString().slice(0, 16)}Z`
-                : "not synced yet"
+                ? `as of ${openrouterKeys[0].observedAt.toISOString().slice(0, 16)}Z · prepaid`
+                : "not synced yet · prepaid"
           }
         />
       </section>

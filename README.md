@@ -101,6 +101,17 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest \
 
 Project presets: `jobsync`, `stylens`, `relay-os`, `voltmem`. If a matching provider connection exists, its `defaultTags` merge in. Omit `costUsd` to estimate from tokens (rough). Optional `TOKENLEDGER_INGEST_SECRET` gates the HTTP API.
 
+## Hybrid attribution (money health vs project)
+
+Two read paths on purpose — do **not** expect them to match dollar-for-dollar once you mix sync and ingest:
+
+| Surface | Sources | Use for |
+|---------|---------|---------|
+| **MTD / 7-day burn / projected / balances** | All events (sync + ingest) | Wallet / prepaid health |
+| **Explore → By project** (and charts when a project filter is set) | **Ingest if any** for that project, else provider sync only | Attribution — never `ingest + sync` in one project total |
+
+`source=provider_sync` marks bill-sync rows. CLI / agent ingest uses `cli`, `agent`, etc. After a project has ingest rows, its project total ignores sync so connection-tagged duplicates do not inflate the figure. Multi-key `defaultTags.project` still feeds sync fallback when that project has no ingest yet.
+
 ## Scripts
 
 | Script | Purpose |
@@ -159,4 +170,5 @@ curl -s -X POST http://127.0.0.1:3000/api/cron/sync \
 - Budgets + pluggable alerts (Telegram / webhook)
 - Tagged ingest API + CLI (`project` presets for jobsync / stylens / relay-os / voltmem)
 - Dashboard on `/` (spend, connections, budgets & alerts)
-- Next: dashboard rollup UX (Flowstep) or Fal / Replicate / Jina
+- Hybrid attribution: By project prefers ingest, else sync; MTD/burn stay all-sources
+- Next: response normalizers / middleware helper, then dashboard rollup UX or Fal
