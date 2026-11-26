@@ -27,4 +27,6 @@ Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
 ## Status
 
-Scaffold only: Next.js + Drizzle + better-sqlite3. Schema and provider sync come next.
+- Scaffold: Next.js + Drizzle + better-sqlite3 (Node 26)
+- Schema: `providers`, `usage_events` (tags + unit_type), `balances`, `budgets`, `alert_rules`, `alert_deliveries`
+- Next: OpenRouter usage + credit sync
