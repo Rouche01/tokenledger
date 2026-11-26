@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { connection } from "next/server";
 
 import { db } from "@/db";
 import {
@@ -69,16 +70,27 @@ export function deleteBudget(id: number) {
   db.delete(budgets).where(eq(budgets.id, id)).run();
 }
 
-export function budgetStatus(now = new Date()) {
+export function budgetStatus(now?: Date) {
+  const at = now ?? new Date();
   return listBudgets().map((b) => {
-    const spent = budgetSpend(b, now);
+    const spent = budgetSpend(b, at);
     const pct = b.amountUsd > 0 ? (spent / b.amountUsd) * 100 : 0;
     return {
       ...b,
       spentUsd: spent,
       pct,
-      periodKey: periodKey(b.period, now),
-      periodStart: periodStart(b.period, now).toISOString(),
+      periodKey: periodKey(b.period, at),
+      periodStart: periodStart(b.period, at).toISOString(),
     };
   });
+}
+
+/**
+ * Request-time budget status for RSC / Cache Components.
+ * `await connection()` before reading "now" so prerender does not hit
+ * blocking-prerender-current-time (default-arg `new Date()` is unsafe here).
+ */
+export async function getBudgetStatus() {
+  await connection();
+  return budgetStatus(new Date());
 }

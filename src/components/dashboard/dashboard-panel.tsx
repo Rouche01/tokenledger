@@ -1,14 +1,17 @@
 import { Suspense } from "react";
 
-import { budgetStatus } from "@/lib/alerts/budgets";
+import { getBudgetStatus } from "@/lib/alerts/budgets";
 import { listAlertRulesPublic } from "@/lib/alerts/rules";
+import {
+  getRecentActivity,
+  type ActivityGroupBy,
+} from "@/lib/analytics/activity-rollup";
 import {
   getDailySpend,
   getFilterOptions,
   getLatestBalances,
   getOverviewMetrics,
   getProjectFilterAttribution,
-  getRecentEvents,
   getSpendByModel,
   getSpendByProject,
   getSpendByProvider,
@@ -21,13 +24,24 @@ import { ConnectProviderForm } from "./connect-provider-form";
 import { DailyChart } from "./daily-chart";
 import { ExploreFilters } from "./explore-filters";
 import { MoneyBar } from "./money-bar";
+import { RecentActivity } from "./recent-activity";
 import { SyncOpenRouterButton } from "./sync-openrouter-button";
 import { SyncProviderButton } from "./sync-provider-button";
+
+function parseGroupBy(value: string | undefined): ActivityGroupBy {
+  if (value === "model" || value === "raw" || value === "model-day") return value;
+  return "model-day";
+}
 
 export async function DashboardPanel({
   searchParams,
 }: {
-  searchParams: Promise<{ provider?: string; project?: string; model?: string }>;
+  searchParams: Promise<{
+    provider?: string;
+    project?: string;
+    model?: string;
+    groupBy?: string;
+  }>;
 }) {
   const sp = await searchParams;
   const filters = {
@@ -35,6 +49,7 @@ export async function DashboardPanel({
     project: sp.project || undefined,
     model: sp.model || undefined,
   };
+  const groupBy = parseGroupBy(sp.groupBy);
 
   const [
     overview,
@@ -44,7 +59,7 @@ export async function DashboardPanel({
     daily,
     balances,
     options,
-    recent,
+    activity,
     budgetRows,
     alertRules,
     projectFilterAttribution,
@@ -56,8 +71,8 @@ export async function DashboardPanel({
     getDailySpend(filters, 30),
     getLatestBalances(),
     getFilterOptions(),
-    getRecentEvents(20, filters),
-    Promise.resolve(budgetStatus()),
+    getRecentActivity(groupBy, 40, filters),
+    getBudgetStatus(),
     Promise.resolve(listAlertRulesPublic()),
     getProjectFilterAttribution(filters),
   ]);
@@ -356,49 +371,9 @@ export async function DashboardPanel({
 
       <BudgetsAlertsPanel budgets={budgetRows} rules={alertRules} />
 
-      <section className="flex flex-col gap-3">
-        <SectionTitle>Recent events</SectionTitle>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-ink/15 text-xs uppercase tracking-wide text-ink-muted">
-                <th className="py-2 pr-3 font-medium">When</th>
-                <th className="py-2 pr-3 font-medium">Provider</th>
-                <th className="py-2 pr-3 font-medium">Model</th>
-                <th className="py-2 pr-3 font-medium">Project</th>
-                <th className="py-2 font-medium text-right">Cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recent.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-6 text-ink-muted">
-                    No usage yet — connect OpenRouter and sync.
-                  </td>
-                </tr>
-              ) : (
-                recent.map((e) => (
-                  <tr key={e.id} className="border-b border-ink/8">
-                    <td className="py-2 pr-3 font-mono text-xs tabular-nums text-ink-muted">
-                      {e.occurredAt.toISOString().slice(0, 10)}
-                    </td>
-                    <td className="py-2 pr-3">{e.provider}</td>
-                    <td className="max-w-[14rem] truncate py-2 pr-3 font-mono text-xs">
-                      {e.model ?? "—"}
-                    </td>
-                    <td className="py-2 pr-3 text-ink-muted">
-                      {e.tagProject ?? "—"}
-                    </td>
-                    <td className="py-2 text-right font-mono text-xs tabular-nums">
-                      {formatUsdCompact(e.costUsd)}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <Suspense fallback={<p className="text-sm text-ink-muted">Loading activity…</p>}>
+        <RecentActivity rows={activity} groupBy={groupBy} />
+      </Suspense>
     </div>
   );
 }

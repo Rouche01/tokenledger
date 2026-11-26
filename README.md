@@ -203,4 +203,5 @@ curl -s -X POST http://127.0.0.1:3000/api/cron/sync \
 - Tagged ingest API + CLI (`project` presets for jobsync / stylens / relay-os / voltmem)
 - Dashboard on `/` (spend, connections, budgets & alerts)
 - Hybrid attribution: By project prefers ingest, else sync; MTD/burn stay all-sources
-- Next: response normalizers / middleware helper, then dashboard rollup UX or Fal
+- Recent activity rollups: Group by Model | Model+day | Raw (endpoint) with expand
+- Next: v1.1 Fal / Replicate / Jina, or README polish

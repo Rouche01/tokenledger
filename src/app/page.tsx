@@ -5,7 +5,12 @@ import { DashboardPanel } from "@/components/dashboard/dashboard-panel";
 export default function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ provider?: string; project?: string; model?: string }>;
+  searchParams: Promise<{
+    provider?: string;
+    project?: string;
+    model?: string;
+    groupBy?: string;
+  }>;
 }) {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">

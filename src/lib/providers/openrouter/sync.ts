@@ -101,7 +101,12 @@ export async function syncOpenRouterProvider(
           outputTokens: row.completion_tokens ?? null,
           units: row.requests ?? null,
           externalId: activityExternalId(provider.id, row),
-          tags,
+          tags: mergeTags(tags, {
+            ...(row.endpoint_id ? { endpoint: String(row.endpoint_id) } : {}),
+            ...(row.provider_name
+              ? { upstream: String(row.provider_name) }
+              : {}),
+          }),
         });
         activityRows += 1;
       }

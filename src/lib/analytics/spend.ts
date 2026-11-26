@@ -65,7 +65,8 @@ function hasIngestInScope(filters: SpendFilters): boolean {
  * (hybrid). Without a project filter, return base filters only — MTD / burn /
  * by-provider stay all-sources for wallet health.
  */
-function filterClauseHybridForProjectFilter(
+/** Exported for activity rollups that share Explore filters + hybrid rules. */
+export function filterClauseHybridForProjectFilter(
   filters: SpendFilters,
 ): SQL | undefined {
   const base = filterClause(filters);
