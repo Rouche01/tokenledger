@@ -112,6 +112,25 @@ Two read paths on purpose — do **not** expect them to match dollar-for-dollar 
 
 `source=provider_sync` marks bill-sync rows. CLI / agent ingest uses `cli`, `agent`, etc. After a project has ingest rows, its project total ignores sync so connection-tagged duplicates do not inflate the figure. Multi-key `defaultTags.project` still feeds sync fallback when that project has no ingest yet.
 
+### Response → ingest helpers
+
+Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput` (not a universal webhook):
+
+```ts
+import { fromOpenRouterResponse } from "@/lib/ingest/from-response";
+import { ingestEvent } from "@/lib/ingest/ingest";
+
+const event = fromOpenRouterResponse(llmJson, {
+  project: "jobsync",
+  keyLabel: "jobsync",
+  agent: "my-agent",
+});
+ingestEvent(event);
+// or POST event to /api/ingest
+```
+
+Adapters: `fromOpenAIResponse`, `fromOpenRouterResponse`, `fromAnthropicResponse`, or `fromProviderResponse("openrouter", res, meta)`.
+
 ## Scripts
 
 | Script | Purpose |
