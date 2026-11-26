@@ -114,22 +114,35 @@ Two read paths on purpose — do **not** expect them to match dollar-for-dollar 
 
 ### Response → ingest helpers
 
-Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput` (not a universal webhook):
+Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput`. This is **not** a universal webhook — `adapter` must be `openai` | `openrouter` | `anthropic`.
+
+**In-process** (same Node app / sidecar that can import Tokenledger):
 
 ```ts
-import { fromOpenRouterResponse } from "@/lib/ingest/from-response";
-import { ingestEvent } from "@/lib/ingest/ingest";
+import { ingestFromResponse } from "@/lib/ingest/from-response";
 
-const event = fromOpenRouterResponse(llmJson, {
-  project: "jobsync",
-  keyLabel: "jobsync",
-  agent: "my-agent",
+ingestFromResponse({
+  adapter: "openrouter",
+  response: llmJson, // raw chat completion object
+  meta: { project: "stylens", keyLabel: "stylens", agent: "style-analysis", feature: "tryon" },
 });
-ingestEvent(event);
-// or POST event to /api/ingest
 ```
 
-Adapters: `fromOpenAIResponse`, `fromOpenRouterResponse`, `fromAnthropicResponse`, or `fromProviderResponse("openrouter", res, meta)`.
+**HTTP** (e.g. stylens-lite-api → local Tokenledger):
+
+```bash
+curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \
+  -H 'content-type: application/json' \
+  -d '{
+    "adapter":"openrouter",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"style-analysis",
+    "response":{"id":"gen-…","model":"anthropic/claude-sonnet-4","usage":{"prompt_tokens":100,"completion_tokens":40,"cost":0.002}}
+  }'
+```
+
+Same auth as `/api/ingest` (`TOKENLEDGER_INGEST_SECRET` via Bearer or `x-tokenledger-ingest-secret`).
 
 ## Scripts
 

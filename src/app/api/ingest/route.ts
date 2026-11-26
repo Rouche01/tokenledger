@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { UNIT_TYPES } from "@/db/schema";
+import { authorizeIngest } from "@/lib/ingest/authorize";
 import { ingestEvent, ingestEvents } from "@/lib/ingest/ingest";
 
 const tagsSchema = z.record(z.string(), z.string()).optional();
@@ -31,18 +32,9 @@ const bodySchema = z.union([
   z.object({ events: z.array(eventSchema).min(1).max(500) }),
 ]);
 
-function authorize(req: Request): NextResponse | null {
-  const secret = process.env.TOKENLEDGER_INGEST_SECRET?.trim();
-  if (!secret) return null;
-  const auth = req.headers.get("authorization") ?? "";
-  const header = req.headers.get("x-tokenledger-ingest-secret") ?? "";
-  if (auth === `Bearer ${secret}` || header === secret) return null;
-  return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-}
-
 /** POST — ingest one or many tagged usage events. */
 export async function POST(req: Request) {
-  const denied = authorize(req);
+  const denied = authorizeIngest(req);
   if (denied) return denied;
 
   let json: unknown;
