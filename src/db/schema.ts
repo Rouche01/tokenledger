@@ -72,6 +72,11 @@ export const providers = sqliteTable(
       activityRows?: number;
       usageDaily?: number;
       usageMonthly?: number;
+      costRows?: number;
+      daysSynced?: number;
+      mode?: string;
+      note?: string;
+      [key: string]: unknown;
     }>(),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()

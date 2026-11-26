@@ -18,34 +18,59 @@ npm run dev
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
-## OpenRouter (first provider)
+## Provider keys
 
-Provider keys are stored **encrypted in SQLite** (dashboard / API). Only `TOKENLEDGER_MASTER_KEY` belongs in `.env`.
+Keys are stored **encrypted in SQLite** (dashboard / API). Only `TOKENLEDGER_MASTER_KEY` belongs in `.env`.
 
-**Preferred — connect via API** (dashboard will wrap this):
+| Provider | Key type | Sync |
+|----------|----------|------|
+| **OpenRouter** | Normal or management key | `/key` + optional `/activity` + `/credits` |
+| **OpenAI** | **Admin** API key (`api.usage.read`) | `GET /v1/organization/costs` (last ~30d, by line item) |
+| **Anthropic** | **Admin** API key (`sk-ant-admin…`) | `GET /v1/organizations/cost_report` |
+| **Gemini** | AI Studio / Gemini API key | Verifies key only — **no usage API**; spend via tagged ingest or Cloud Billing later |
+
+### Connect (dashboard or curl)
 
 ```bash
 curl -s -X POST http://127.0.0.1:3000/api/providers/openrouter \
   -H 'content-type: application/json' \
   -d '{"apiKey":"sk-or-v1-...","defaultTags":{"project":"jobsync","source":"provider_sync"}}'
+
+curl -s -X POST http://127.0.0.1:3000/api/providers/openai \
+  -H 'content-type: application/json' \
+  -d '{"apiKey":"sk-admin-...","defaultTags":{"project":"jobsync","source":"provider_sync"}}'
+
+curl -s -X POST http://127.0.0.1:3000/api/providers/anthropic \
+  -H 'content-type: application/json' \
+  -d '{"apiKey":"sk-ant-admin01-...","defaultTags":{"project":"stylens","source":"provider_sync"}}'
+
+curl -s -X POST http://127.0.0.1:3000/api/providers/gemini \
+  -H 'content-type: application/json' \
+  -d '{"apiKey":"AIza...","defaultTags":{"project":"jobsync","source":"provider_sync"}}'
 ```
 
-**Sync** (reads the DB connection; does not use `.env` keys):
+### Sync
 
 ```bash
 curl -s -X POST http://127.0.0.1:3000/api/sync/openrouter
+curl -s -X POST http://127.0.0.1:3000/api/sync/openai
+curl -s -X POST http://127.0.0.1:3000/api/sync/anthropic
+curl -s -X POST http://127.0.0.1:3000/api/sync/gemini
 # or
 npm run sync:openrouter
+npm run sync:openai
+npm run sync:anthropic
+npm run sync:gemini
 ```
 
-**One-shot seed from env** (optional; overwrites the stored OpenRouter key):
+### One-shot seed from env
 
 ```bash
 OPENROUTER_API_KEY=sk-or-v1-... npm run sync:openrouter -- --from-env
+OPENAI_ADMIN_API_KEY=sk-admin-... npm run sync:openai -- --from-env
+ANTHROPIC_ADMIN_API_KEY=sk-ant-admin01-... npm run sync:anthropic -- --from-env
+GEMINI_API_KEY=AIza... npm run sync:gemini -- --from-env
 ```
-
-- Normal API key → `GET /api/v1/key` + daily rollup fallback  
-- Management key → also `GET /activity` (per-model days) and `GET /credits`
 
 ## Scripts
 
@@ -56,12 +81,15 @@ OPENROUTER_API_KEY=sk-or-v1-... npm run sync:openrouter -- --from-env
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:studio` | Drizzle Studio |
 | `npm run sync:openrouter` | Sync OpenRouter from DB |
-| `… -- --from-env` | One-shot seed key from `OPENROUTER_API_KEY` then sync |
+| `npm run sync:openai` | Sync OpenAI org costs from DB |
+| `npm run sync:anthropic` | Sync Anthropic cost report from DB |
+| `npm run sync:gemini` | Verify Gemini key (no usage pull) |
+| `… -- --from-env` | One-shot seed key from env then sync |
 
 ## Status
 
 - Scaffold + Node 26 lock
 - Schema migrated (tags + `unit_type`)
-- OpenRouter connect/sync live
-- Dashboard on `/` (MTD, burn, balances, explore filters, connect/sync)
-- Next: OpenAI / Anthropic / Gemini sync
+- OpenRouter / OpenAI / Anthropic / Gemini connect + sync
+- Dashboard on `/` (MTD, burn, balances, explore, multi-provider connect)
+- Next: budgets + Discord alerts

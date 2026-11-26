@@ -13,10 +13,12 @@ import {
 import { formatUsd, formatUsdCompact } from "@/lib/money";
 
 import { ConnectOpenRouterForm } from "./connect-openrouter-form";
+import { ConnectProviderForm } from "./connect-provider-form";
 import { DailyChart } from "./daily-chart";
 import { ExploreFilters } from "./explore-filters";
 import { MoneyBar } from "./money-bar";
 import { SyncOpenRouterButton } from "./sync-openrouter-button";
+import { SyncProviderButton } from "./sync-provider-button";
 
 export async function DashboardPanel({
   searchParams,
@@ -43,6 +45,9 @@ export async function DashboardPanel({
     ]);
 
   const openrouter = balances.find((b) => b.slug === "openrouter");
+  const openai = balances.find((b) => b.slug === "openai");
+  const anthropic = balances.find((b) => b.slug === "anthropic");
+  const gemini = balances.find((b) => b.slug === "gemini");
   const maxProvider = Math.max(...byProvider.map((r) => r.total), 0);
   const maxProject = Math.max(...byProject.map((r) => r.total), 0);
   const maxModel = Math.max(...byModel.map((r) => r.total), 0);
@@ -111,24 +116,87 @@ export async function DashboardPanel({
               ))}
             </ul>
           )}
-          {openrouter?.hasKey ? (
-            <div className="flex flex-col gap-4">
-              <SyncOpenRouterButton />
-              {openrouter.lastSyncMeta?.usedKeyDailyFallback ? (
-                <p className="max-w-md text-sm text-ink-muted">
-                  Last sync used a daily total only. Paste an OpenRouter{" "}
-                  <span className="font-medium text-ink">management key</span>{" "}
-                  below to import per-model activity, then sync again.
-                </p>
-              ) : null}
-              <ConnectOpenRouterForm
-                mode="replace"
-                defaultProject={openrouter.defaultProject}
-              />
-            </div>
-          ) : (
-            <ConnectOpenRouterForm />
-          )}
+          <div className="flex flex-col gap-6">
+            <ProviderConnection
+              title="OpenRouter"
+              connected={Boolean(openrouter?.hasKey)}
+              sync={
+                openrouter?.hasKey ? <SyncOpenRouterButton /> : undefined
+              }
+              connect={
+                openrouter?.hasKey ? (
+                  <ConnectOpenRouterForm
+                    mode="replace"
+                    defaultProject={openrouter.defaultProject}
+                  />
+                ) : (
+                  <ConnectOpenRouterForm />
+                )
+              }
+              note={
+                openrouter?.lastSyncMeta?.usedKeyDailyFallback
+                  ? "Daily rollup only — use an OpenRouter management key for per-model activity."
+                  : undefined
+              }
+            />
+            <ProviderConnection
+              title="OpenAI"
+              connected={Boolean(openai?.hasKey)}
+              sync={
+                openai?.hasKey ? (
+                  <SyncProviderButton slug="openai" label="OpenAI" />
+                ) : undefined
+              }
+              connect={
+                <ConnectProviderForm
+                  slug="openai"
+                  label="OpenAI Admin"
+                  placeholder="sk-admin-…"
+                  hint="Requires an Admin API key with usage/cost read (not a project key)."
+                  mode={openai?.hasKey ? "replace" : "connect"}
+                  defaultProject={openai?.defaultProject ?? "jobsync"}
+                />
+              }
+            />
+            <ProviderConnection
+              title="Anthropic"
+              connected={Boolean(anthropic?.hasKey)}
+              sync={
+                anthropic?.hasKey ? (
+                  <SyncProviderButton slug="anthropic" label="Anthropic" />
+                ) : undefined
+              }
+              connect={
+                <ConnectProviderForm
+                  slug="anthropic"
+                  label="Anthropic Admin"
+                  placeholder="sk-ant-admin01-…"
+                  hint="Requires an Admin API key (sk-ant-admin…). Individual Console accounts need an org first."
+                  mode={anthropic?.hasKey ? "replace" : "connect"}
+                  defaultProject={anthropic?.defaultProject ?? "stylens"}
+                />
+              }
+            />
+            <ProviderConnection
+              title="Gemini"
+              connected={Boolean(gemini?.hasKey)}
+              sync={
+                gemini?.hasKey ? (
+                  <SyncProviderButton slug="gemini" label="Gemini" />
+                ) : undefined
+              }
+              connect={
+                <ConnectProviderForm
+                  slug="gemini"
+                  label="Gemini"
+                  placeholder="AIza…"
+                  hint="Stores key for tagging; Gemini has no usage API — sync only verifies the key. Spend via ingest or Cloud Billing later."
+                  mode={gemini?.hasKey ? "replace" : "connect"}
+                  defaultProject={gemini?.defaultProject ?? "jobsync"}
+                />
+              }
+            />
+          </div>
         </div>
       </section>
 
@@ -243,6 +311,34 @@ function Stat({
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
     <h2 className="font-display text-lg tracking-tight text-ink">{children}</h2>
+  );
+}
+
+function ProviderConnection({
+  title,
+  connected,
+  sync,
+  connect,
+  note,
+}: {
+  title: string;
+  connected: boolean;
+  sync?: React.ReactNode;
+  connect: React.ReactNode;
+  note?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-3 border-t border-ink/10 pt-4 first:border-t-0 first:pt-0">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-sm font-medium text-ink">{title}</h3>
+        <span className="text-xs text-ink-muted">
+          {connected ? "connected" : "not connected"}
+        </span>
+      </div>
+      {note ? <p className="text-sm text-ink-muted">{note}</p> : null}
+      {sync}
+      {connect}
+    </div>
   );
 }
 
