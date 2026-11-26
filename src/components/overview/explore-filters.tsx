@@ -27,57 +27,58 @@ export function ExploreFilters({
 
   return (
     <div
-      className={`flex flex-wrap gap-3 ${pending ? "opacity-60" : ""}`}
-      data-pending={pending || undefined}
+      className={`flex flex-wrap items-center gap-3 ${pending ? "opacity-60" : ""}`}
     >
       <Select
-        label="Provider"
         value={params.get("provider") ?? ""}
         onChange={(v) => update("provider", v)}
         options={providers}
+        allLabel="All providers"
+        className="w-40"
       />
       <Select
-        label="Project"
         value={params.get("project") ?? ""}
         onChange={(v) => update("project", v)}
         options={projects}
+        allLabel="All projects"
+        className="w-40"
       />
       <Select
-        label="Model"
         value={params.get("model") ?? ""}
         onChange={(v) => update("model", v)}
         options={models}
+        allLabel="All models"
+        className="w-44"
       />
     </div>
   );
 }
 
 function Select({
-  label,
   value,
   onChange,
   options,
+  allLabel,
+  className,
 }: {
-  label: string;
   value: string;
   onChange: (v: string) => void;
   options: string[];
+  allLabel: string;
+  className?: string;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-xs text-ink-muted">
-      {label}
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="min-w-[10rem] rounded-md border border-ink/15 bg-paper px-2 py-1.5 text-sm text-ink outline-none focus:border-accent"
-      >
-        <option value="">All</option>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-    </label>
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={`h-9 rounded-md border border-border bg-background px-3 text-sm outline-none focus:border-ring ${className ?? ""}`}
+    >
+      <option value="">{allLabel}</option>
+      {options.map((o) => (
+        <option key={o} value={o}>
+          {o}
+        </option>
+      ))}
+    </select>
   );
 }

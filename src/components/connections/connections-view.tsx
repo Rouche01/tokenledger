@@ -1,0 +1,246 @@
+import Link from "next/link";
+import { Plus } from "lucide-react";
+
+import { getLatestBalances } from "@/lib/analytics/spend";
+import { formatUsd } from "@/lib/money";
+
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+import {
+  DisconnectPlaceholder,
+  ReplaceKeyButton,
+  SyncKeyButton,
+} from "./key-actions";
+import { ConnectionMetaLine } from "./sync-meta";
+
+type Conn = Awaited<ReturnType<typeof getLatestBalances>>[number];
+
+const CATALOG = [
+  { slug: "openrouter", title: "OpenRouter", hint: "Usage + prepaid credits · management key unlocks per-model /activity." },
+  { slug: "openai", title: "OpenAI", hint: "Admin key · org costs sync." },
+  { slug: "anthropic", title: "Anthropic", hint: "Admin key · cost report." },
+  { slug: "gemini", title: "Gemini", hint: "Key verify only · spend via ingest for now." },
+] as const;
+
+const PLACEHOLDERS: Record<string, string> = {
+  openrouter: "sk-or-v1-… or management key",
+  openai: "sk-admin-…",
+  anthropic: "sk-ant-admin01-…",
+  gemini: "AIza…",
+};
+
+export async function ConnectionsView() {
+  const balances = await getLatestBalances();
+  const connected = balances.filter((b) => b.hasKey);
+  const bySlug = (slug: string) => connected.filter((b) => b.slug === slug);
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="flex items-start justify-between gap-6">
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Connections
+            </h1>
+            <Badge variant="outline">Local-first</Badge>
+          </div>
+          <p className="text-base text-muted-foreground">
+            Encrypted keys stay local · sync pulls usage into Tokenledger
+          </p>
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Keys never leave this machine. Connect a provider once, then sync
+            usage and balances when you need them.
+          </p>
+        </div>
+        <Link
+          href="/connections/add"
+          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+        >
+          <Plus className="size-4" />
+          Add provider
+        </Link>
+      </section>
+
+      {connected.length === 0 ? (
+        <EmptyConnections />
+      ) : (
+        <section className="flex flex-col gap-4">
+          <div className="flex items-end justify-between gap-4 border-b border-border pb-3">
+            <div>
+              <h2 className="text-lg font-semibold">Connected providers</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Connections are (provider, key label) · each key keeps its own
+                project tags
+              </p>
+            </div>
+            <span className="whitespace-nowrap text-xs text-muted-foreground">
+              {connected.length} connected key
+              {connected.length === 1 ? "" : "s"}
+            </span>
+          </div>
+          <div className="flex flex-col gap-4">
+            {CATALOG.map((provider) => {
+              const keys = bySlug(provider.slug);
+              if (keys.length === 0) return null;
+              return (
+                <ProviderCard
+                  key={provider.slug}
+                  title={provider.title}
+                  slug={provider.slug}
+                  hint={provider.hint}
+                  keys={keys}
+                />
+              );
+            })}
+          </div>
+          <p className="border-t border-border pt-4 text-sm text-muted-foreground">
+            Sync all keys on cron · connecting a new label never deletes
+            siblings.
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function EmptyConnections() {
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="rounded-lg border border-border bg-card p-8">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <h2 className="text-lg font-semibold">No providers connected</h2>
+          <p className="max-w-lg text-sm leading-6 text-muted-foreground">
+            Add a provider key. You can attach multiple keys per provider with
+            different labels (e.g. jobsync vs stylens).
+          </p>
+          <Link
+            href="/connections/add"
+            className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            <Plus className="size-4" />
+            Add provider
+          </Link>
+        </div>
+      </div>
+      <div className="flex flex-col border-y border-border text-sm">
+        {[
+          ["OpenRouter", "Usage + prepaid credits"],
+          ["OpenAI", "Admin key · org costs sync"],
+          ["Anthropic", "Admin key · cost report"],
+          ["Gemini", "Key verify only · spend via ingest for now"],
+          ["Fal", "Coming in v1.1"],
+          ["Replicate", "Coming in v1.1"],
+        ].map(([name, desc]) => (
+          <div
+            key={name}
+            className="flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0"
+          >
+            <span className="font-medium">{name}</span>
+            <span className="text-muted-foreground">{desc}</span>
+          </div>
+        ))}
+      </div>
+      <p className="border-t border-border pt-4 text-sm text-muted-foreground">
+        v1: OpenRouter, OpenAI, Anthropic, Gemini · Fal / Replicate later.
+      </p>
+    </section>
+  );
+}
+
+function ProviderCard({
+  title,
+  slug,
+  hint,
+  keys,
+}: {
+  title: string;
+  slug: string;
+  hint: string;
+  keys: Conn[];
+}) {
+  const warn = slug === "gemini";
+  return (
+    <Card className="overflow-hidden p-0 shadow-xs">
+      <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-border px-6 py-4">
+        <div className="flex items-center gap-2">
+          <span
+            className={`size-2 rounded-full ${warn ? "bg-chart-3" : "bg-primary"}`}
+          />
+          <CardTitle className="text-base">{title}</CardTitle>
+        </div>
+        <Link
+          href={`/connections/add?provider=${slug}`}
+          className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-accent"
+        >
+          <Plus className="size-4" />
+          Add another key
+        </Link>
+      </CardHeader>
+      <CardContent className="p-0">
+        {keys.map((c, i) => (
+          <div
+            key={c.providerId}
+            className={`flex flex-col gap-0 px-6 py-5 ${i < keys.length - 1 ? "border-b border-border" : ""}`}
+          >
+            <div className="flex items-start justify-between gap-6">
+              <div className="flex min-w-0 flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="secondary" className="font-mono">
+                    {c.keyLabel || c.defaultProject || "primary"}
+                  </Badge>
+                  {warn ? (
+                    <Badge
+                      variant="secondary"
+                      className="border border-chart-3/30 text-chart-3"
+                    >
+                      Key verified · no usage API yet
+                    </Badge>
+                  ) : c.lastSyncMeta?.usedKeyDailyFallback ? (
+                    <Badge variant="secondary">daily rollup</Badge>
+                  ) : (
+                    <Badge>Connected</Badge>
+                  )}
+                </div>
+                <ConnectionMetaLine
+                  project={c.defaultProject}
+                  balanceLabel={
+                    c.balanceUsd != null
+                      ? formatUsd(c.balanceUsd)
+                      : "No prepaid balance"
+                  }
+                  lastSyncAtIso={c.lastSyncAt?.toISOString() ?? null}
+                  trailing={
+                    c.lastSyncMeta?.isManagementKey
+                      ? "Management key"
+                      : warn
+                        ? "verification only"
+                        : null
+                  }
+                />
+                <p className="text-sm text-muted-foreground">{hint}</p>
+                {c.lastSyncError ? (
+                  <p className="text-sm text-destructive">{c.lastSyncError}</p>
+                ) : null}
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <SyncKeyButton
+                  slug={slug}
+                  providerId={c.providerId}
+                  label={warn ? "Verify key" : "Sync"}
+                  variant={warn ? "outline" : "default"}
+                />
+                <ReplaceKeyButton
+                  slug={slug}
+                  keyLabel={c.keyLabel || c.defaultProject || "primary"}
+                  placeholder={PLACEHOLDERS[slug] ?? "API key"}
+                />
+                <DisconnectPlaceholder />
+              </div>
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}

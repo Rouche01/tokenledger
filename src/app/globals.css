@@ -1,41 +1,56 @@
 @import "tailwindcss";
 
 :root {
-  --paper: #f3efe6;
-  --paper-2: #e8e2d4;
-  --ink: #1c2421;
-  --ink-muted: #5c6b64;
-  --accent: #0f7a6a;
-  --accent-deep: #0a5c50;
-  --danger: #b42318;
-  --background: var(--paper);
-  --foreground: var(--ink);
+  /* Cool Teal Utility — matched to Flowstep Tokenledger screens */
+  --background: #f0f7f4;
+  --foreground: #14201c;
+  --card: #ffffff;
+  --card-foreground: #14201c;
+  --primary: #0b6b5a;
+  --primary-foreground: #f4fbf8;
+  --secondary: #e8f2ee;
+  --secondary-foreground: #14201c;
+  --muted: #e8f2ee;
+  --muted-foreground: #5a6f66;
+  --accent: #dff0ea;
+  --accent-foreground: #085346;
+  --destructive: #b42318;
+  --border: #d5e3dc;
+  --input: #d5e3dc;
+  --ring: #0b6b5a;
+  --chart-1: #0b6b5a;
+  --chart-3: #b45309;
+  --radius: 0.5rem;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-paper: var(--paper);
-  --color-paper-2: var(--paper-2);
-  --color-ink: var(--ink);
-  --color-ink-muted: var(--ink-muted);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-deep: var(--accent-deep);
-  --color-danger: var(--danger);
-  --font-sans: var(--font-body);
-  --font-display: var(--font-display);
-  --font-mono: var(--font-mono);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-3: var(--chart-3);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --shadow-xs: 0 1px 2px 0 rgb(20 32 28 / 0.04);
 }
 
 body {
-  background:
-    radial-gradient(1200px 600px at 10% -10%, #d9eee8 0%, transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, #efe6d2 0%, transparent 50%),
-    var(--paper);
-  color: var(--ink);
-  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
-}
-
-.font-display {
-  font-family: var(--font-display), ui-serif, Georgia, serif;
+  background: var(--background);
+  color: var(--foreground);
 }
