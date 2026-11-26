@@ -56,9 +56,17 @@ const PROVIDERS = [
     placeholder: "AIza…",
     tip: "Key verification is available now; spend arrives through ingest / billing later.",
   },
+  {
+    slug: "fal",
+    title: "Fal",
+    blurb: "Billing events · stylens vision features",
+    formTitle: "Connect Fal",
+    placeholder: "Key … or raw key",
+    tip: "Use a key with BILLING or READONLY preset (billing:usage:read). Endpoint IDs map to stylens features when known.",
+  },
 ] as const;
 
-const COMING = ["Fal", "Replicate", "DeepSeek", "Jina"] as const;
+const COMING = ["Replicate", "DeepSeek", "Jina"] as const;
 
 export function AddProviderForm({
   initialProvider = "openrouter",

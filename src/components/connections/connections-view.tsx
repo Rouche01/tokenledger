@@ -21,6 +21,7 @@ const CATALOG = [
   { slug: "openai", title: "OpenAI", hint: "Admin key · org costs sync." },
   { slug: "anthropic", title: "Anthropic", hint: "Admin key · cost report." },
   { slug: "gemini", title: "Gemini", hint: "Key verify only · spend via ingest for now." },
+  { slug: "fal", title: "Fal", hint: "Billing events · stylens vision (grounding / segment / matte / packshot / tryon)." },
 ] as const;
 
 const PLACEHOLDERS: Record<string, string> = {
@@ -28,6 +29,7 @@ const PLACEHOLDERS: Record<string, string> = {
   openai: "sk-admin-…",
   anthropic: "sk-ant-admin01-…",
   gemini: "AIza…",
+  fal: "fal key (billing:usage:read)",
 };
 
 export async function ConnectionsView() {
@@ -129,7 +131,7 @@ function EmptyConnections() {
           ["OpenAI", "Admin key · org costs sync"],
           ["Anthropic", "Admin key · cost report"],
           ["Gemini", "Key verify only · spend via ingest for now"],
-          ["Fal", "Coming in v1.1"],
+          ["Fal", "Billing events · stylens vision"],
           ["Replicate", "Coming in v1.1"],
         ].map(([name, desc]) => (
           <div
@@ -142,7 +144,7 @@ function EmptyConnections() {
         ))}
       </div>
       <p className="border-t border-border pt-4 text-sm text-muted-foreground">
-        v1: OpenRouter, OpenAI, Anthropic, Gemini · Fal / Replicate later.
+        v1: OpenRouter, OpenAI, Anthropic, Gemini, Fal · Replicate / Jina later.
       </p>
     </section>
   );

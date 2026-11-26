@@ -55,6 +55,10 @@ curl -s -X POST http://127.0.0.1:3000/api/providers/anthropic \
 curl -s -X POST http://127.0.0.1:3000/api/providers/gemini \
   -H 'content-type: application/json' \
   -d '{"apiKey":"AIza...","keyLabel":"jobsync","defaultTags":{"project":"jobsync","source":"provider_sync"}}'
+
+curl -s -X POST http://127.0.0.1:3000/api/providers/fal \
+  -H 'content-type: application/json' \
+  -d '{"apiKey":"YOUR_FAL_KEY","keyLabel":"stylens","defaultTags":{"project":"stylens","source":"provider_sync"}}'
 ```
 
 ### Sync
@@ -67,6 +71,7 @@ npm run sync:openrouter
 npm run sync:openai
 npm run sync:anthropic
 npm run sync:gemini
+npm run sync:fal
 ```
 
 ### One-shot seed from env
@@ -76,6 +81,7 @@ OPENROUTER_API_KEY=sk-or-v1-... npm run sync:openrouter -- --from-env --key-labe
 OPENAI_ADMIN_API_KEY=sk-admin-... npm run sync:openai -- --from-env --key-label jobsync
 ANTHROPIC_ADMIN_API_KEY=sk-ant-admin01-... npm run sync:anthropic -- --from-env --key-label stylens
 GEMINI_API_KEY=AIza... npm run sync:gemini -- --from-env --key-label jobsync
+FAL_KEY=... npm run sync:fal -- --from-env --key-label stylens
 ```
 
 ## Tagged ingest (CLI + API)
@@ -156,6 +162,7 @@ Same auth as `/api/ingest` (`TOKENLEDGER_INGEST_SECRET` via Bearer or `x-tokenle
 | `npm run sync:openai` | Sync OpenAI org costs from DB |
 | `npm run sync:anthropic` | Sync Anthropic cost report from DB |
 | `npm run sync:gemini` | Verify Gemini key (no usage pull) |
+| `npm run sync:fal` | Sync Fal billing events + credits |
 | `npm run ingest` | Log a tagged usage event to SQLite |
 | `npm run alerts:check` | Evaluate budgets / low balance / spikes |
 | `npm run alerts:test-telegram` | Send a sample Telegram message via Notifier |
@@ -198,10 +205,11 @@ curl -s -X POST http://127.0.0.1:3000/api/cron/sync \
 
 - Scaffold + Node 26 lock
 - Schema migrated (tags + `unit_type`)
-- OpenRouter / OpenAI / Anthropic / Gemini connect + sync
+- OpenRouter / OpenAI / Anthropic / Gemini / Fal connect + sync
 - Budgets + pluggable alerts (Telegram / webhook)
 - Tagged ingest API + CLI (`project` presets for jobsync / stylens / relay-os / voltmem)
 - Dashboard on `/` (spend, connections, budgets & alerts)
 - Hybrid attribution: By project prefers ingest, else sync; MTD/burn stay all-sources
 - Recent activity rollups: Group by Model | Model+day | Raw (endpoint) with expand
-- Next: v1.1 Fal / Replicate / Jina, or README polish
+- Fal: billing-events sync with stylens feature tags (grounding / segment / matte / packshot / tryon)
+- Next: Replicate / Jina / DeepSeek, or README polish

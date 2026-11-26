@@ -1,0 +1,184 @@
+import { eq } from "drizzle-orm";
+
+import { db } from "@/db";
+import { providers, type UnitType, type UsageTags } from "@/db/schema";
+import { mergeTags } from "@/db/tags";
+import { decryptSecret } from "@/lib/crypto";
+
+import {
+  FalApiError,
+  fetchFalBillingEvents,
+  fetchFalCredits,
+  validateFalApiKey,
+} from "./client";
+import { featureForFalEndpoint } from "./models";
+import type { FalBillingEvent } from "./types";
+import {
+  getPrimaryProvider,
+  listKeyedProviders,
+  markSyncError,
+  markSyncOk,
+  recordBalance,
+  upsertProviderConnection,
+  upsertUsageEvent,
+} from "../shared";
+
+export const FAL_SLUG = "fal";
+
+export type FalSyncResult = {
+  providerId: number;
+  keyLabel: string;
+  eventRows: number;
+  totalUsd: number;
+  balanceUsd: number | null;
+  mode: "billing_events";
+};
+
+function unitTypeFromFal(unit: string | undefined): UnitType {
+  const u = (unit ?? "").toLowerCase();
+  if (u === "image" || u === "images") return "image";
+  if (u === "embed" || u === "embedding" || u === "embeddings") return "embed";
+  if (u === "search") return "search";
+  if (u === "token" || u === "tokens") return "tokens";
+  return "request";
+}
+
+function costFromEvent(ev: FalBillingEvent): number {
+  if (typeof ev.cost_total === "number" && Number.isFinite(ev.cost_total)) {
+    return ev.cost_total;
+  }
+  if (
+    typeof ev.cost_estimate_nano_usd === "number" &&
+    Number.isFinite(ev.cost_estimate_nano_usd)
+  ) {
+    return ev.cost_estimate_nano_usd / 1_000_000_000;
+  }
+  return 0;
+}
+
+function externalIdFor(providerId: number, ev: FalBillingEvent): string {
+  const rid = ev.request_id || "unknown";
+  return `fal:${providerId}:billing:${rid}`;
+}
+
+export async function syncFalProvider(
+  providerId: number,
+): Promise<FalSyncResult> {
+  const provider = db
+    .select()
+    .from(providers)
+    .where(eq(providers.id, providerId))
+    .get();
+
+  if (!provider || provider.slug !== FAL_SLUG) {
+    throw new Error(`Fal provider ${providerId} not found`);
+  }
+  if (!provider.encryptedApiKey) {
+    throw new Error("Fal provider has no API key");
+  }
+
+  const apiKey = decryptSecret(provider.encryptedApiKey);
+  const baseTags = mergeTags(provider.defaultTagsJson, {
+    source: "provider_sync",
+  });
+
+  try {
+    const from = new Date();
+    from.setUTCDate(from.getUTCDate() - 30);
+    const fromIso = from.toISOString().slice(0, 10);
+
+    const [events, balanceUsd] = await Promise.all([
+      fetchFalBillingEvents({ apiKey, from: fromIso }),
+      fetchFalCredits(apiKey).catch(() => null),
+    ]);
+
+    let eventRows = 0;
+    let totalUsd = 0;
+
+    for (const ev of events) {
+      const costUsd = costFromEvent(ev);
+      if (!Number.isFinite(costUsd)) continue;
+      const occurredAt = new Date(ev.timestamp);
+      if (Number.isNaN(occurredAt.getTime())) continue;
+
+      const feature = featureForFalEndpoint(ev.endpoint_id);
+      const falTags = ev.tags ?? {};
+      const tags: UsageTags = mergeTags(baseTags, {
+        ...(feature ? { feature } : {}),
+        ...(falTags.project ? { project: falTags.project } : {}),
+        ...(falTags.feature && !feature ? { feature: falTags.feature } : {}),
+        ...(falTags.agent ? { agent: falTags.agent } : {}),
+      });
+
+      const units = ev.output_units ?? ev.quantity ?? null;
+
+      upsertUsageEvent({
+        providerSlug: FAL_SLUG,
+        providerId: provider.id,
+        model: ev.endpoint_id || null,
+        costUsd,
+        occurredAt,
+        unitType: unitTypeFromFal(ev.unit),
+        units,
+        externalId: externalIdFor(provider.id, ev),
+        tags,
+      });
+      eventRows += 1;
+      totalUsd += costUsd;
+    }
+
+    recordBalance(provider.id, balanceUsd);
+    markSyncOk(provider.id, {
+      mode: "billing_events",
+      costRows: eventRows,
+      eventRows,
+      totalUsd,
+      balanceUsd,
+    });
+
+    return {
+      providerId: provider.id,
+      keyLabel: provider.keyLabel,
+      eventRows,
+      totalUsd,
+      balanceUsd,
+      mode: "billing_events",
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    markSyncError(provider.id, message);
+    throw err;
+  }
+}
+
+export function upsertFalConnection(input: {
+  encryptedApiKey: string;
+  keyLabel?: string;
+  defaultTags?: UsageTags;
+  displayName?: string;
+}) {
+  return upsertProviderConnection({
+    slug: FAL_SLUG,
+    displayName: input.displayName ?? "Fal",
+    encryptedApiKey: input.encryptedApiKey,
+    keyLabel: input.keyLabel,
+    defaultTags: input.defaultTags ?? {
+      source: "provider_sync",
+      project: input.keyLabel?.trim() || "stylens",
+    },
+  });
+}
+
+export async function syncAllFalProviders(): Promise<FalSyncResult[]> {
+  const results: FalSyncResult[] = [];
+  for (const row of listKeyedProviders(FAL_SLUG)) {
+    results.push(await syncFalProvider(row.id));
+  }
+  return results;
+}
+
+export function getPrimaryFalProvider() {
+  return getPrimaryProvider(FAL_SLUG);
+}
+
+export { FalApiError, validateFalApiKey };
