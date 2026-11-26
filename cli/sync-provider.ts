@@ -13,8 +13,9 @@ type ProviderCli = {
   getPrimary: () => { encryptedApiKey: string | null } | undefined;
   upsert: (input: {
     encryptedApiKey: string;
+    keyLabel?: string;
     defaultTags?: { source: string; project: string };
-  }) => { id: number };
+  }) => { id: number; keyLabel: string };
   syncAll: () => Promise<unknown[]>;
 };
 
@@ -22,10 +23,20 @@ function hasFlag(name: string): boolean {
   return process.argv.slice(2).includes(name);
 }
 
+function arg(name: string): string | undefined {
+  const i = process.argv.indexOf(name);
+  if (i === -1) return undefined;
+  return process.argv[i + 1];
+}
+
 export async function runProviderCli(cfg: ProviderCli) {
   const fromEnv = hasFlag("--from-env");
   const envKey = process.env[cfg.envKey]?.trim();
   const provider = cfg.getPrimary();
+  const keyLabel =
+    arg("--key-label") ??
+    process.env.TOKENLEDGER_DEFAULT_PROJECT ??
+    "jobsync";
 
   if (fromEnv) {
     if (!envKey) {
@@ -37,13 +48,14 @@ export async function runProviderCli(cfg: ProviderCli) {
     }
     const row = cfg.upsert({
       encryptedApiKey: encryptSecret(envKey),
+      keyLabel,
       defaultTags: {
         source: "provider_sync",
-        project: process.env.TOKENLEDGER_DEFAULT_PROJECT ?? "jobsync",
+        project: keyLabel,
       },
     });
     console.log(
-      `Seeded ${cfg.displayName} from env → provider id=${row.id} (key stored encrypted in SQLite).`,
+      `Seeded ${cfg.displayName} from env → provider id=${row.id} keyLabel=${row.keyLabel} (key stored encrypted in SQLite).`,
     );
   } else if (envKey && !provider?.encryptedApiKey) {
     console.error(

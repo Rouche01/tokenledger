@@ -6,8 +6,8 @@ import { decryptSecret } from "@/lib/crypto";
 
 import { GeminiApiError, validateGeminiApiKey } from "./client";
 import {
-  dedupeProviders,
   getPrimaryProvider,
+  listKeyedProviders,
   markSyncError,
   markSyncOk,
   recordBalance,
@@ -18,6 +18,7 @@ export const GEMINI_SLUG = "gemini";
 
 export type GeminiSyncResult = {
   providerId: number;
+  keyLabel: string;
   modelCount: number;
   mode: "key_check_only";
   note: string;
@@ -59,6 +60,7 @@ export async function syncGeminiProvider(
     });
     return {
       providerId: provider.id,
+      keyLabel: provider.keyLabel,
       modelCount,
       mode: "key_check_only",
       note: NOTE,
@@ -72,6 +74,7 @@ export async function syncGeminiProvider(
 
 export function upsertGeminiConnection(input: {
   encryptedApiKey: string;
+  keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
@@ -79,15 +82,17 @@ export function upsertGeminiConnection(input: {
     slug: GEMINI_SLUG,
     displayName: input.displayName ?? "Gemini",
     encryptedApiKey: input.encryptedApiKey,
+    keyLabel: input.keyLabel,
     defaultTags: input.defaultTags,
   });
 }
 
 export async function syncAllGeminiProviders(): Promise<GeminiSyncResult[]> {
-  const primary = getPrimaryProvider(GEMINI_SLUG);
-  if (!primary?.encryptedApiKey) return [];
-  dedupeProviders(GEMINI_SLUG, primary.id);
-  return [await syncGeminiProvider(primary.id)];
+  const results: GeminiSyncResult[] = [];
+  for (const row of listKeyedProviders(GEMINI_SLUG)) {
+    results.push(await syncGeminiProvider(row.id));
+  }
+  return results;
 }
 
 export function getPrimaryGeminiProvider() {

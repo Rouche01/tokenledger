@@ -189,11 +189,13 @@ export async function getLatestBalances() {
       providerId: p.id,
       slug: p.slug,
       displayName: p.displayName,
+      keyLabel: p.keyLabel,
       hasKey: Boolean(p.encryptedApiKey),
       lastSyncAt: p.lastSyncAt,
       lastSyncError: p.lastSyncError,
       lastSyncMeta: p.lastSyncMetaJson ?? null,
-      defaultProject: p.defaultTagsJson?.project ?? "jobsync",
+      defaultProject:
+        p.defaultTagsJson?.project ?? p.keyLabel ?? "jobsync",
       balanceUsd: bal?.balanceUsd ?? null,
       observedAt: bal?.observedAt ?? null,
     };

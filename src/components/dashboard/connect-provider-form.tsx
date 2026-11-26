@@ -9,18 +9,22 @@ export function ConnectProviderForm({
   placeholder,
   hint,
   mode = "connect",
-  defaultProject = "jobsync",
+  defaultKeyLabel = "jobsync",
+  lockKeyLabel = false,
 }: {
   slug: string;
   label: string;
   placeholder: string;
   hint?: string;
-  mode?: "connect" | "replace";
-  defaultProject?: string;
+  mode?: "connect" | "replace" | "add";
+  /** Connection identity + default project tag */
+  defaultKeyLabel?: string;
+  /** When replacing an existing connection, keep its label fixed */
+  lockKeyLabel?: boolean;
 }) {
   const router = useRouter();
   const [apiKey, setApiKey] = useState("");
-  const [project, setProject] = useState(defaultProject);
+  const [keyLabel, setKeyLabel] = useState(defaultKeyLabel);
   const [open, setOpen] = useState(mode === "connect");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -30,13 +34,18 @@ export function ConnectProviderForm({
     e.preventDefault();
     setError(null);
     setOk(null);
+    const labelValue = keyLabel.trim();
     try {
       const res = await fetch(`/api/providers/${slug}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           apiKey,
-          defaultTags: { project, source: "provider_sync" },
+          keyLabel: labelValue,
+          defaultTags: {
+            project: labelValue || "jobsync",
+            source: "provider_sync",
+          },
         }),
       });
       const body = await res.json();
@@ -48,7 +57,9 @@ export function ConnectProviderForm({
       setOk(
         mode === "replace"
           ? "Key replaced — sync again to refresh usage."
-          : "Key saved encrypted.",
+          : mode === "add"
+            ? `Saved as “${body.keyLabel || "default"}”.`
+            : "Key saved encrypted.",
       );
       if (mode === "replace") setOpen(false);
       startTransition(() => router.refresh());
@@ -65,10 +76,23 @@ export function ConnectProviderForm({
           onClick={() => setOpen(true)}
           className="text-sm font-medium text-accent-deep underline-offset-2 hover:underline"
         >
-          Replace {label} key
+          Replace key
+          {defaultKeyLabel ? ` (${defaultKeyLabel})` : ""}
         </button>
         {ok ? <p className="text-sm text-accent-deep">{ok}</p> : null}
       </div>
+    );
+  }
+
+  if (mode === "add" && !open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-sm font-medium text-accent-deep underline-offset-2 hover:underline"
+      >
+        Add another {label} key
+      </button>
     );
   }
 
@@ -91,12 +115,18 @@ export function ConnectProviderForm({
         />
       </label>
       <label className="flex flex-col gap-1 text-sm">
-        <span className="text-ink-muted">Default project tag</span>
+        <span className="text-ink-muted">
+          Key label{" "}
+          <span className="font-normal">(also default project tag)</span>
+        </span>
         <input
           type="text"
-          value={project}
-          onChange={(e) => setProject(e.target.value)}
-          className="rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm outline-none focus:border-accent"
+          value={keyLabel}
+          onChange={(e) => setKeyLabel(e.target.value)}
+          required={mode === "add"}
+          disabled={lockKeyLabel}
+          placeholder="jobsync"
+          className="rounded-md border border-ink/15 bg-paper px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60"
         />
       </label>
       <div className="flex flex-wrap items-center gap-3">
@@ -109,9 +139,11 @@ export function ConnectProviderForm({
             ? "Saving…"
             : mode === "replace"
               ? "Replace encrypted key"
-              : "Save encrypted key"}
+              : mode === "add"
+                ? "Add encrypted key"
+                : "Save encrypted key"}
         </button>
-        {mode === "replace" ? (
+        {mode === "replace" || mode === "add" ? (
           <button
             type="button"
             onClick={() => {
@@ -126,7 +158,7 @@ export function ConnectProviderForm({
         ) : null}
       </div>
       {error ? <p className="text-sm text-danger">{error}</p> : null}
-      {ok && mode === "connect" ? (
+      {ok && mode !== "replace" ? (
         <p className="text-sm text-accent-deep">{ok}</p>
       ) : null}
     </form>

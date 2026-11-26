@@ -7,8 +7,8 @@ import { mergeTags } from "@/db/tags";
 
 import { OpenAIApiError, fetchAllOrganizationCosts } from "./client";
 import {
-  dedupeProviders,
   getPrimaryProvider,
+  listKeyedProviders,
   markSyncError,
   markSyncOk,
   noonUtc,
@@ -22,6 +22,7 @@ export const OPENAI_SLUG = "openai";
 
 export type OpenAISyncResult = {
   providerId: number;
+  keyLabel: string;
   costRows: number;
   daysSynced: number;
   totalUsd: number;
@@ -29,12 +30,15 @@ export type OpenAISyncResult = {
 
 function modelFromLineItem(lineItem: string | null | undefined): string {
   if (!lineItem) return "unknown";
-  // e.g. "gpt-4o-mini, input_tokens" → keep full line for forensics
   return lineItem;
 }
 
-function costExternalId(day: string, lineItem: string): string {
-  return `openai:cost:${day}:${lineItem}`;
+function costExternalId(
+  providerId: number,
+  day: string,
+  lineItem: string,
+): string {
+  return `openai:${providerId}:cost:${day}:${lineItem}`;
 }
 
 export async function syncOpenAIProvider(
@@ -83,7 +87,7 @@ export async function syncOpenAIProvider(
           costUsd: amount,
           occurredAt,
           units: row.quantity ?? null,
-          externalId: costExternalId(day, lineItem),
+          externalId: costExternalId(provider.id, day, lineItem),
           tags,
         });
         costRows += 1;
@@ -91,7 +95,6 @@ export async function syncOpenAIProvider(
       }
     }
 
-    // OpenAI is typically postpaid — no prepaid balance to store.
     recordBalance(provider.id, null);
     markSyncOk(provider.id, {
       costRows,
@@ -101,6 +104,7 @@ export async function syncOpenAIProvider(
 
     return {
       providerId: provider.id,
+      keyLabel: provider.keyLabel,
       costRows,
       daysSynced: days.size,
       totalUsd,
@@ -114,6 +118,7 @@ export async function syncOpenAIProvider(
 
 export function upsertOpenAIConnection(input: {
   encryptedApiKey: string;
+  keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
@@ -121,15 +126,17 @@ export function upsertOpenAIConnection(input: {
     slug: OPENAI_SLUG,
     displayName: input.displayName ?? "OpenAI",
     encryptedApiKey: input.encryptedApiKey,
+    keyLabel: input.keyLabel,
     defaultTags: input.defaultTags,
   });
 }
 
 export async function syncAllOpenAIProviders(): Promise<OpenAISyncResult[]> {
-  const primary = getPrimaryProvider(OPENAI_SLUG);
-  if (!primary?.encryptedApiKey) return [];
-  dedupeProviders(OPENAI_SLUG, primary.id);
-  return [await syncOpenAIProvider(primary.id)];
+  const results: OpenAISyncResult[] = [];
+  for (const row of listKeyedProviders(OPENAI_SLUG)) {
+    results.push(await syncOpenAIProvider(row.id));
+  }
+  return results;
 }
 
 export function getPrimaryOpenAIProvider() {

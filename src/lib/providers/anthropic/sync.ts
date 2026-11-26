@@ -7,8 +7,8 @@ import { decryptSecret } from "@/lib/crypto";
 
 import { AnthropicApiError, fetchAllCostReport } from "./client";
 import {
-  dedupeProviders,
   getPrimaryProvider,
+  listKeyedProviders,
   markSyncError,
   markSyncOk,
   noonUtc,
@@ -22,6 +22,7 @@ export const ANTHROPIC_SLUG = "anthropic";
 
 export type AnthropicSyncResult = {
   providerId: number;
+  keyLabel: string;
   costRows: number;
   daysSynced: number;
   totalUsd: number;
@@ -44,6 +45,7 @@ function modelFromResult(row: {
 }
 
 function costExternalId(
+  providerId: number,
   day: string,
   model: string,
   costType: string | null | undefined,
@@ -51,7 +53,9 @@ function costExternalId(
   description: string | null | undefined,
 ): string {
   const parts = [
-    "anthropic:cost",
+    "anthropic",
+    String(providerId),
+    "cost",
     day,
     model,
     costType ?? "na",
@@ -116,6 +120,7 @@ export async function syncAnthropicProvider(
           costUsd,
           occurredAt,
           externalId: costExternalId(
+            provider.id,
             day,
             model,
             row.cost_type,
@@ -138,6 +143,7 @@ export async function syncAnthropicProvider(
 
     return {
       providerId: provider.id,
+      keyLabel: provider.keyLabel,
       costRows,
       daysSynced: days.size,
       totalUsd,
@@ -151,6 +157,7 @@ export async function syncAnthropicProvider(
 
 export function upsertAnthropicConnection(input: {
   encryptedApiKey: string;
+  keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
@@ -158,15 +165,17 @@ export function upsertAnthropicConnection(input: {
     slug: ANTHROPIC_SLUG,
     displayName: input.displayName ?? "Anthropic",
     encryptedApiKey: input.encryptedApiKey,
+    keyLabel: input.keyLabel,
     defaultTags: input.defaultTags,
   });
 }
 
 export async function syncAllAnthropicProviders(): Promise<AnthropicSyncResult[]> {
-  const primary = getPrimaryProvider(ANTHROPIC_SLUG);
-  if (!primary?.encryptedApiKey) return [];
-  dedupeProviders(ANTHROPIC_SLUG, primary.id);
-  return [await syncAnthropicProvider(primary.id)];
+  const results: AnthropicSyncResult[] = [];
+  for (const row of listKeyedProviders(ANTHROPIC_SLUG)) {
+    results.push(await syncAnthropicProvider(row.id));
+  }
+  return results;
 }
 
 export function getPrimaryAnthropicProvider() {

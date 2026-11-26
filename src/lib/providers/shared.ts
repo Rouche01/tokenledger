@@ -1,4 +1,4 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -30,6 +30,11 @@ export function startOfUtcDaySeconds(daysAgo: number, now = new Date()): number 
   );
   d.setUTCDate(d.getUTCDate() - daysAgo);
   return Math.floor(d.getTime() / 1000);
+}
+
+/** Normalize connection label — empty string is the unlabeled/default key. */
+export function normalizeKeyLabel(label: string | null | undefined): string {
+  return (label ?? "").trim();
 }
 
 export function upsertUsageEvent(row: {
@@ -84,12 +89,31 @@ export function upsertUsageEvent(row: {
     .run();
 }
 
-export function getPrimaryProvider(slug: string) {
-  const rows = db
+export function listProviders(slug: string) {
+  return db
     .select()
     .from(providers)
     .where(eq(providers.slug, slug))
-    .all();
+    .all()
+    .sort((a, b) => a.keyLabel.localeCompare(b.keyLabel) || a.id - b.id);
+}
+
+export function listKeyedProviders(slug: string) {
+  return listProviders(slug).filter((p) => Boolean(p.encryptedApiKey));
+}
+
+export function getProviderBySlugLabel(slug: string, keyLabel?: string | null) {
+  const label = normalizeKeyLabel(keyLabel);
+  return db
+    .select()
+    .from(providers)
+    .where(and(eq(providers.slug, slug), eq(providers.keyLabel, label)))
+    .get();
+}
+
+/** Prefer unlabeled key, else newest with a key — for status/compat only. */
+export function getPrimaryProvider(slug: string) {
+  const rows = listProviders(slug);
   if (rows.length === 0) return undefined;
 
   const emptyLabel = rows.find((r) => r.keyLabel === "" && r.encryptedApiKey);
@@ -100,53 +124,47 @@ export function getPrimaryProvider(slug: string) {
     .sort((a, b) => b.id - a.id);
   if (withKey[0]) return withKey[0];
 
-  return rows.sort((a, b) => a.id - b.id)[0];
+  return rows[0];
 }
 
-export function dedupeProviders(slug: string, keepId: number) {
-  const dupes = db
-    .select()
-    .from(providers)
-    .where(and(eq(providers.slug, slug), ne(providers.id, keepId)))
-    .all();
-
-  for (const d of dupes) {
-    db.update(usageEvents)
-      .set({ providerId: keepId })
-      .where(eq(usageEvents.providerId, d.id))
-      .run();
-    db.update(balances)
-      .set({ providerId: keepId })
-      .where(eq(balances.providerId, d.id))
-      .run();
-    db.delete(providers).where(eq(providers.id, d.id)).run();
-  }
-}
-
+/**
+ * Upsert a connection identified by (slug, keyLabel).
+ * Does **not** delete sibling keys for the same slug.
+ */
 export function upsertProviderConnection(input: {
   slug: string;
   displayName: string;
   encryptedApiKey: string;
+  keyLabel?: string | null;
   defaultTags?: UsageTags;
 }) {
   const now = new Date();
-  const primary = getPrimaryProvider(input.slug);
+  // Prefer explicit keyLabel; else use project tag as label; else "".
+  const keyLabel = normalizeKeyLabel(
+    input.keyLabel ?? input.defaultTags?.project ?? "",
+  );
 
-  if (primary) {
-    dedupeProviders(input.slug, primary.id);
+  const defaults: UsageTags = input.defaultTags ?? {
+    source: "provider_sync",
+    ...(keyLabel ? { project: keyLabel } : { project: "jobsync" }),
+  };
+
+  const existing = getProviderBySlugLabel(input.slug, keyLabel);
+
+  if (existing) {
     db.update(providers)
       .set({
         encryptedApiKey: input.encryptedApiKey,
         displayName: input.displayName,
-        defaultTagsJson: input.defaultTags ?? primary.defaultTagsJson,
-        keyLabel: "",
+        defaultTagsJson: defaults,
+        keyLabel,
         lastSyncError: null,
         lastSyncMetaJson: null,
         updatedAt: now,
       })
-      .where(eq(providers.id, primary.id))
+      .where(eq(providers.id, existing.id))
       .run();
-    return db.select().from(providers).where(eq(providers.id, primary.id)).get()!;
+    return db.select().from(providers).where(eq(providers.id, existing.id)).get()!;
   }
 
   return db
@@ -155,11 +173,8 @@ export function upsertProviderConnection(input: {
       slug: input.slug,
       displayName: input.displayName,
       encryptedApiKey: input.encryptedApiKey,
-      keyLabel: "",
-      defaultTagsJson: input.defaultTags ?? {
-        source: "provider_sync",
-        project: "jobsync",
-      },
+      keyLabel,
+      defaultTagsJson: defaults,
     })
     .returning()
     .get();

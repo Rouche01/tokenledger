@@ -2,19 +2,19 @@ import {
   handleProviderConnect,
   handleProviderStatus,
 } from "@/lib/providers/connect-route";
+import { listKeyedProviders } from "@/lib/providers/shared";
 import {
-  getPrimaryAnthropicProvider,
+  ANTHROPIC_SLUG,
   upsertAnthropicConnection,
 } from "@/lib/providers/anthropic/sync";
 
 export async function POST(req: Request) {
   return handleProviderConnect({
     req,
-    getPrimary: getPrimaryAnthropicProvider,
     upsert: upsertAnthropicConnection,
   });
 }
 
 export async function GET() {
-  return handleProviderStatus(getPrimaryAnthropicProvider);
+  return handleProviderStatus(() => listKeyedProviders(ANTHROPIC_SLUG));
 }

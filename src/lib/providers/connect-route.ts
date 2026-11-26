@@ -6,27 +6,16 @@ import type { UsageTags } from "@/db/schema";
 
 const connectBody = z.object({
   apiKey: z.string().min(10),
+  keyLabel: z.string().optional(),
   displayName: z.string().optional(),
   defaultTags: z.record(z.string(), z.string()).optional(),
 });
 
 export async function handleProviderConnect(opts: {
   req: Request;
-  getPrimary: () =>
-    | {
-        id: number;
-        slug: string;
-        displayName: string;
-        keyLabel: string;
-        defaultTagsJson: UsageTags;
-        encryptedApiKey: string | null;
-        lastSyncAt: Date | null;
-        lastSyncError: string | null;
-        lastSyncMetaJson: unknown;
-      }
-    | undefined;
   upsert: (input: {
     encryptedApiKey: string;
+    keyLabel?: string;
     displayName?: string;
     defaultTags?: UsageTags;
   }) => {
@@ -56,6 +45,7 @@ export async function handleProviderConnect(opts: {
   try {
     const row = opts.upsert({
       encryptedApiKey: encryptSecret(parsed.data.apiKey),
+      keyLabel: parsed.data.keyLabel,
       displayName: parsed.data.displayName,
       defaultTags: parsed.data.defaultTags,
     });
@@ -73,31 +63,32 @@ export async function handleProviderConnect(opts: {
   }
 }
 
-export function handleProviderStatus(getPrimary: () =>
-  | {
-      id: number;
-      displayName: string;
-      keyLabel: string;
-      defaultTagsJson: UsageTags;
-      encryptedApiKey: string | null;
-      lastSyncAt: Date | null;
-      lastSyncError: string | null;
-      lastSyncMetaJson: unknown;
-    }
-  | undefined,
+export function handleProviderStatus(
+  listConnections: () => Array<{
+    id: number;
+    displayName: string;
+    keyLabel: string;
+    defaultTagsJson: UsageTags;
+    encryptedApiKey: string | null;
+    lastSyncAt: Date | null;
+    lastSyncError: string | null;
+    lastSyncMetaJson: unknown;
+  }>,
 ) {
-  const row = getPrimary();
-  if (!row) {
-    return NextResponse.json({ connected: false });
+  const rows = listConnections().filter((r) => r.encryptedApiKey);
+  if (rows.length === 0) {
+    return NextResponse.json({ connected: false, connections: [] });
   }
   return NextResponse.json({
-    connected: Boolean(row.encryptedApiKey),
-    id: row.id,
-    displayName: row.displayName,
-    keyLabel: row.keyLabel,
-    defaultTags: row.defaultTagsJson,
-    lastSyncAt: row.lastSyncAt,
-    lastSyncError: row.lastSyncError,
-    lastSyncMeta: row.lastSyncMetaJson,
+    connected: true,
+    connections: rows.map((row) => ({
+      id: row.id,
+      displayName: row.displayName,
+      keyLabel: row.keyLabel,
+      defaultTags: row.defaultTagsJson,
+      lastSyncAt: row.lastSyncAt,
+      lastSyncError: row.lastSyncError,
+      lastSyncMeta: row.lastSyncMetaJson,
+    })),
   });
 }

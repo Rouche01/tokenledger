@@ -18,10 +18,20 @@ function hasFlag(name: string): boolean {
   return process.argv.slice(2).includes(name);
 }
 
+function arg(name: string): string | undefined {
+  const i = process.argv.indexOf(name);
+  if (i === -1) return undefined;
+  return process.argv[i + 1];
+}
+
 async function main() {
   const fromEnv = hasFlag("--from-env");
   const envKey = process.env.OPENROUTER_API_KEY?.trim();
   const provider = getPrimaryOpenRouterProvider();
+  const keyLabel =
+    arg("--key-label") ??
+    process.env.TOKENLEDGER_DEFAULT_PROJECT ??
+    "jobsync";
 
   if (fromEnv) {
     if (!envKey) {
@@ -33,13 +43,14 @@ async function main() {
     }
     const row = upsertOpenRouterConnection({
       encryptedApiKey: encryptSecret(envKey),
+      keyLabel,
       defaultTags: {
         source: "provider_sync",
-        project: process.env.TOKENLEDGER_DEFAULT_PROJECT ?? "jobsync",
+        project: keyLabel,
       },
     });
     console.log(
-      `Seeded OpenRouter from env → provider id=${row.id} (key stored encrypted in SQLite).`,
+      `Seeded OpenRouter from env → provider id=${row.id} keyLabel=${row.keyLabel} (key stored encrypted in SQLite).`,
     );
   } else if (envKey && !provider?.encryptedApiKey) {
     console.error(

@@ -29,33 +29,39 @@ Keys are stored **encrypted in SQLite** (dashboard / API). Only `TOKENLEDGER_MAS
 | **Anthropic** | **Admin** API key (`sk-ant-admin…`) | `GET /v1/organizations/cost_report` |
 | **Gemini** | AI Studio / Gemini API key | Verifies key only — **no usage API**; spend via tagged ingest or Cloud Billing later |
 
+### Multi-key connections
+
+Each connection is `(slug, keyLabel)` — e.g. two OpenRouter keys for `jobsync` and `stylens`. Connect does **not** delete sibling keys. Sync without a body syncs **all** keys for that provider; pass `{ "providerId": N }` to sync one.
+
 ### Connect (dashboard or curl)
 
 ```bash
 curl -s -X POST http://127.0.0.1:3000/api/providers/openrouter \
   -H 'content-type: application/json' \
-  -d '{"apiKey":"sk-or-v1-...","defaultTags":{"project":"jobsync","source":"provider_sync"}}'
+  -d '{"apiKey":"sk-or-v1-...","keyLabel":"jobsync","defaultTags":{"project":"jobsync","source":"provider_sync"}}'
+
+curl -s -X POST http://127.0.0.1:3000/api/providers/openrouter \
+  -H 'content-type: application/json' \
+  -d '{"apiKey":"sk-or-v1-...","keyLabel":"stylens","defaultTags":{"project":"stylens","source":"provider_sync"}}'
 
 curl -s -X POST http://127.0.0.1:3000/api/providers/openai \
   -H 'content-type: application/json' \
-  -d '{"apiKey":"sk-admin-...","defaultTags":{"project":"jobsync","source":"provider_sync"}}'
+  -d '{"apiKey":"sk-admin-...","keyLabel":"jobsync","defaultTags":{"project":"jobsync","source":"provider_sync"}}'
 
 curl -s -X POST http://127.0.0.1:3000/api/providers/anthropic \
   -H 'content-type: application/json' \
-  -d '{"apiKey":"sk-ant-admin01-...","defaultTags":{"project":"stylens","source":"provider_sync"}}'
+  -d '{"apiKey":"sk-ant-admin01-...","keyLabel":"stylens","defaultTags":{"project":"stylens","source":"provider_sync"}}'
 
 curl -s -X POST http://127.0.0.1:3000/api/providers/gemini \
   -H 'content-type: application/json' \
-  -d '{"apiKey":"AIza...","defaultTags":{"project":"jobsync","source":"provider_sync"}}'
+  -d '{"apiKey":"AIza...","keyLabel":"jobsync","defaultTags":{"project":"jobsync","source":"provider_sync"}}'
 ```
 
 ### Sync
 
 ```bash
 curl -s -X POST http://127.0.0.1:3000/api/sync/openrouter
-curl -s -X POST http://127.0.0.1:3000/api/sync/openai
-curl -s -X POST http://127.0.0.1:3000/api/sync/anthropic
-curl -s -X POST http://127.0.0.1:3000/api/sync/gemini
+curl -s -X POST http://127.0.0.1:3000/api/sync/openai -H 'content-type: application/json' -d '{"providerId":1}'
 # or
 npm run sync:openrouter
 npm run sync:openai
@@ -66,10 +72,10 @@ npm run sync:gemini
 ### One-shot seed from env
 
 ```bash
-OPENROUTER_API_KEY=sk-or-v1-... npm run sync:openrouter -- --from-env
-OPENAI_ADMIN_API_KEY=sk-admin-... npm run sync:openai -- --from-env
-ANTHROPIC_ADMIN_API_KEY=sk-ant-admin01-... npm run sync:anthropic -- --from-env
-GEMINI_API_KEY=AIza... npm run sync:gemini -- --from-env
+OPENROUTER_API_KEY=sk-or-v1-... npm run sync:openrouter -- --from-env --key-label jobsync
+OPENAI_ADMIN_API_KEY=sk-admin-... npm run sync:openai -- --from-env --key-label jobsync
+ANTHROPIC_ADMIN_API_KEY=sk-ant-admin01-... npm run sync:anthropic -- --from-env --key-label stylens
+GEMINI_API_KEY=AIza... npm run sync:gemini -- --from-env --key-label jobsync
 ```
 
 ## Tagged ingest (CLI + API)

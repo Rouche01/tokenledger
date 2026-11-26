@@ -59,10 +59,17 @@ export async function DashboardPanel({
     Promise.resolve(listAlertRulesPublic()),
   ]);
 
-  const openrouter = balances.find((b) => b.slug === "openrouter");
-  const openai = balances.find((b) => b.slug === "openai");
-  const anthropic = balances.find((b) => b.slug === "anthropic");
-  const gemini = balances.find((b) => b.slug === "gemini");
+  const bySlug = (slug: string) =>
+    balances.filter((b) => b.slug === slug && b.hasKey);
+  const openrouterKeys = bySlug("openrouter");
+  const openaiKeys = bySlug("openai");
+  const anthropicKeys = bySlug("anthropic");
+  const geminiKeys = bySlug("gemini");
+  const openrouterBalanceSum = openrouterKeys.reduce(
+    (sum, b) => sum + (b.balanceUsd ?? 0),
+    0,
+  );
+  const openrouterHasBalance = openrouterKeys.some((b) => b.balanceUsd != null);
   const maxProvider = Math.max(...byProvider.map((r) => r.total), 0);
   const maxProject = Math.max(...byProject.map((r) => r.total), 0);
   const maxModel = Math.max(...byModel.map((r) => r.total), 0);
@@ -87,11 +94,15 @@ export async function DashboardPanel({
         />
         <Stat
           label="OpenRouter balance"
-          value={formatUsd(openrouter?.balanceUsd)}
+          value={
+            openrouterHasBalance ? formatUsd(openrouterBalanceSum) : formatUsd(null)
+          }
           hint={
-            openrouter?.observedAt
-              ? `as of ${openrouter.observedAt.toISOString().slice(0, 16)}Z`
-              : "not synced yet"
+            openrouterKeys.length > 1
+              ? `${openrouterKeys.length} keys`
+              : openrouterKeys[0]?.observedAt
+                ? `as of ${openrouterKeys[0].observedAt.toISOString().slice(0, 16)}Z`
+                : "not synced yet"
           }
         />
       </section>
@@ -107,109 +118,180 @@ export async function DashboardPanel({
             <p className="text-sm text-ink-muted">No providers connected yet.</p>
           ) : (
             <ul className="space-y-2 text-sm">
-              {balances.map((b) => (
-                <li
-                  key={b.providerId}
-                  className="flex items-center justify-between gap-3 border-b border-ink/10 py-2"
-                >
-                  <div>
-                    <div className="font-medium text-ink">{b.displayName}</div>
-                    <div className="text-xs text-ink-muted">
-                      {b.hasKey ? "key saved" : "no key"}
-                      {b.lastSyncMeta?.usedKeyDailyFallback
-                        ? " · daily rollup (need management key for models)"
-                        : b.lastSyncMeta?.isManagementKey
-                          ? " · management key"
+              {balances
+                .filter((b) => b.hasKey)
+                .map((b) => (
+                  <li
+                    key={b.providerId}
+                    className="flex items-center justify-between gap-3 border-b border-ink/10 py-2"
+                  >
+                    <div>
+                      <div className="font-medium text-ink">
+                        {b.displayName}
+                        {b.keyLabel ? (
+                          <span className="ml-2 font-mono text-xs font-normal text-ink-muted">
+                            {b.keyLabel}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="text-xs text-ink-muted">
+                        key saved
+                        {b.lastSyncMeta?.usedKeyDailyFallback
+                          ? " · daily rollup (need management key for models)"
+                          : b.lastSyncMeta?.isManagementKey
+                            ? " · management key"
+                            : null}
+                        {b.lastSyncError
+                          ? ` · error: ${b.lastSyncError}`
                           : null}
-                      {b.lastSyncError ? ` · error: ${b.lastSyncError}` : null}
+                      </div>
                     </div>
-                  </div>
-                  <div className="font-mono text-xs tabular-nums">
-                    {formatUsd(b.balanceUsd)}
-                  </div>
-                </li>
-              ))}
+                    <div className="font-mono text-xs tabular-nums">
+                      {formatUsd(b.balanceUsd)}
+                    </div>
+                  </li>
+                ))}
             </ul>
           )}
           <div className="flex flex-col gap-6">
-            <ProviderConnection
+            <ProviderKeysSection
               title="OpenRouter"
-              connected={Boolean(openrouter?.hasKey)}
-              sync={
-                openrouter?.hasKey ? <SyncOpenRouterButton /> : undefined
+              connections={openrouterKeys}
+              hint="Requires Admin-style or management key for richest sync."
+              syncAll={
+                openrouterKeys.length > 0 ? (
+                  <SyncOpenRouterButton />
+                ) : undefined
               }
-              connect={
-                openrouter?.hasKey ? (
-                  <ConnectOpenRouterForm
-                    mode="replace"
-                    defaultProject={openrouter.defaultProject}
-                  />
-                ) : (
-                  <ConnectOpenRouterForm />
-                )
-              }
-              note={
-                openrouter?.lastSyncMeta?.usedKeyDailyFallback
-                  ? "Daily rollup only — use an OpenRouter management key for per-model activity."
-                  : undefined
-              }
+              renderSync={(id) => <SyncOpenRouterButton providerId={id} />}
+              renderReplace={(c) => (
+                <ConnectOpenRouterForm
+                  mode="replace"
+                  defaultKeyLabel={c.keyLabel || c.defaultProject}
+                  lockKeyLabel
+                />
+              )}
+              renderAdd={() => (
+                <ConnectOpenRouterForm
+                  mode={openrouterKeys.length ? "add" : "connect"}
+                  defaultKeyLabel={
+                    openrouterKeys.length ? "stylens" : "jobsync"
+                  }
+                />
+              )}
             />
-            <ProviderConnection
+            <ProviderKeysSection
               title="OpenAI"
-              connected={Boolean(openai?.hasKey)}
-              sync={
-                openai?.hasKey ? (
+              connections={openaiKeys}
+              hint="Requires an Admin API key with usage/cost read (not a project key)."
+              syncAll={
+                openaiKeys.length > 0 ? (
                   <SyncProviderButton slug="openai" label="OpenAI" />
                 ) : undefined
               }
-              connect={
+              renderSync={(id) => (
+                <SyncProviderButton
+                  slug="openai"
+                  label="OpenAI"
+                  providerId={id}
+                />
+              )}
+              renderReplace={(c) => (
+                <ConnectProviderForm
+                  slug="openai"
+                  label="OpenAI Admin"
+                  placeholder="sk-admin-…"
+                  mode="replace"
+                  defaultKeyLabel={c.keyLabel || c.defaultProject}
+                  lockKeyLabel
+                />
+              )}
+              renderAdd={() => (
                 <ConnectProviderForm
                   slug="openai"
                   label="OpenAI Admin"
                   placeholder="sk-admin-…"
                   hint="Requires an Admin API key with usage/cost read (not a project key)."
-                  mode={openai?.hasKey ? "replace" : "connect"}
-                  defaultProject={openai?.defaultProject ?? "jobsync"}
+                  mode={openaiKeys.length ? "add" : "connect"}
+                  defaultKeyLabel={openaiKeys.length ? "stylens" : "jobsync"}
                 />
-              }
+              )}
             />
-            <ProviderConnection
+            <ProviderKeysSection
               title="Anthropic"
-              connected={Boolean(anthropic?.hasKey)}
-              sync={
-                anthropic?.hasKey ? (
+              connections={anthropicKeys}
+              hint="Requires an Admin API key (sk-ant-admin…). Individual Console accounts need an org first."
+              syncAll={
+                anthropicKeys.length > 0 ? (
                   <SyncProviderButton slug="anthropic" label="Anthropic" />
                 ) : undefined
               }
-              connect={
+              renderSync={(id) => (
+                <SyncProviderButton
+                  slug="anthropic"
+                  label="Anthropic"
+                  providerId={id}
+                />
+              )}
+              renderReplace={(c) => (
+                <ConnectProviderForm
+                  slug="anthropic"
+                  label="Anthropic Admin"
+                  placeholder="sk-ant-admin01-…"
+                  mode="replace"
+                  defaultKeyLabel={c.keyLabel || c.defaultProject}
+                  lockKeyLabel
+                />
+              )}
+              renderAdd={() => (
                 <ConnectProviderForm
                   slug="anthropic"
                   label="Anthropic Admin"
                   placeholder="sk-ant-admin01-…"
                   hint="Requires an Admin API key (sk-ant-admin…). Individual Console accounts need an org first."
-                  mode={anthropic?.hasKey ? "replace" : "connect"}
-                  defaultProject={anthropic?.defaultProject ?? "stylens"}
+                  mode={anthropicKeys.length ? "add" : "connect"}
+                  defaultKeyLabel={
+                    anthropicKeys.length ? "jobsync" : "stylens"
+                  }
                 />
-              }
+              )}
             />
-            <ProviderConnection
+            <ProviderKeysSection
               title="Gemini"
-              connected={Boolean(gemini?.hasKey)}
-              sync={
-                gemini?.hasKey ? (
+              connections={geminiKeys}
+              hint="Stores key for tagging; Gemini has no usage API — sync only verifies the key. Spend via ingest or Cloud Billing later."
+              syncAll={
+                geminiKeys.length > 0 ? (
                   <SyncProviderButton slug="gemini" label="Gemini" />
                 ) : undefined
               }
-              connect={
+              renderSync={(id) => (
+                <SyncProviderButton
+                  slug="gemini"
+                  label="Gemini"
+                  providerId={id}
+                />
+              )}
+              renderReplace={(c) => (
                 <ConnectProviderForm
                   slug="gemini"
                   label="Gemini"
                   placeholder="AIza…"
-                  hint="Stores key for tagging; Gemini has no usage API — sync only verifies the key. Spend via ingest or Cloud Billing later."
-                  mode={gemini?.hasKey ? "replace" : "connect"}
-                  defaultProject={gemini?.defaultProject ?? "jobsync"}
+                  mode="replace"
+                  defaultKeyLabel={c.keyLabel || c.defaultProject}
+                  lockKeyLabel
                 />
-              }
+              )}
+              renderAdd={() => (
+                <ConnectProviderForm
+                  slug="gemini"
+                  label="Gemini"
+                  placeholder="AIza…"
+                  hint="Stores key for tagging; Gemini has no usage API — sync only verifies the key."
+                  mode={geminiKeys.length ? "add" : "connect"}
+                  defaultKeyLabel={geminiKeys.length ? "stylens" : "jobsync"}
+                />
+              )}
             />
           </div>
         </div>
@@ -331,30 +413,67 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ProviderConnection({
+type ConnRow = Awaited<ReturnType<typeof getLatestBalances>>[number];
+
+function ProviderKeysSection({
   title,
-  connected,
-  sync,
-  connect,
-  note,
+  connections,
+  hint,
+  syncAll,
+  renderSync,
+  renderReplace,
+  renderAdd,
 }: {
   title: string;
-  connected: boolean;
-  sync?: React.ReactNode;
-  connect: React.ReactNode;
-  note?: string;
+  connections: ConnRow[];
+  hint?: string;
+  syncAll?: React.ReactNode;
+  renderSync: (providerId: number) => React.ReactNode;
+  renderReplace: (c: ConnRow) => React.ReactNode;
+  renderAdd: () => React.ReactNode;
 }) {
+  const connected = connections.length > 0;
   return (
     <div className="flex flex-col gap-3 border-t border-ink/10 pt-4 first:border-t-0 first:pt-0">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-sm font-medium text-ink">{title}</h3>
         <span className="text-xs text-ink-muted">
-          {connected ? "connected" : "not connected"}
+          {connected
+            ? `${connections.length} key${connections.length === 1 ? "" : "s"}`
+            : "not connected"}
         </span>
       </div>
-      {note ? <p className="text-sm text-ink-muted">{note}</p> : null}
-      {sync}
-      {connect}
+      {hint && !connected ? (
+        <p className="text-sm text-ink-muted">{hint}</p>
+      ) : null}
+      {connected && connections.length > 1 ? syncAll : null}
+      {connections.map((c) => (
+        <div
+          key={c.providerId}
+          className="flex flex-col gap-2 rounded-md border border-ink/8 bg-paper/40 px-3 py-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-sm">
+              <span className="font-medium text-ink">
+                {c.keyLabel || "default"}
+              </span>
+              {c.lastSyncMeta?.usedKeyDailyFallback ? (
+                <span className="ml-2 text-xs text-ink-muted">
+                  daily rollup
+                </span>
+              ) : null}
+              {c.lastSyncError ? (
+                <span className="ml-2 text-xs text-danger">
+                  {c.lastSyncError}
+                </span>
+              ) : null}
+            </div>
+            {renderSync(c.providerId)}
+          </div>
+          {renderReplace(c)}
+        </div>
+      ))}
+      {renderAdd()}
     </div>
   );
 }
