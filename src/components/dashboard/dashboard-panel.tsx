@@ -7,6 +7,7 @@ import {
   getFilterOptions,
   getLatestBalances,
   getOverviewMetrics,
+  getProjectFilterAttribution,
   getRecentEvents,
   getSpendByModel,
   getSpendByProject,
@@ -46,6 +47,7 @@ export async function DashboardPanel({
     recent,
     budgetRows,
     alertRules,
+    projectFilterAttribution,
   ] = await Promise.all([
     getOverviewMetrics(),
     getSpendByProvider(filters),
@@ -57,6 +59,7 @@ export async function DashboardPanel({
     getRecentEvents(20, filters),
     Promise.resolve(budgetStatus()),
     Promise.resolve(listAlertRulesPublic()),
+    getProjectFilterAttribution(filters),
   ]);
 
   const bySlug = (slug: string) =>
@@ -308,6 +311,19 @@ export async function DashboardPanel({
             />
           </Suspense>
         </div>
+        {projectFilterAttribution ? (
+          <p className="text-xs text-ink-muted">
+            Project filter ·{" "}
+            {projectFilterAttribution === "ingest"
+              ? "showing ingest rows (provider sync excluded for this project)"
+              : "showing sync fallback (no ingest for this project yet)"}
+          </p>
+        ) : (
+          <p className="text-xs text-ink-muted">
+            By project uses hybrid attribution: ingest when present, else
+            provider sync — never both in one total. MTD / burn stay all-sources.
+          </p>
+        )}
         <div className="grid gap-8 lg:grid-cols-3">
           <Breakdown
             title="By provider"
@@ -322,6 +338,8 @@ export async function DashboardPanel({
             rows={byProject.map((r) => ({
               label: r.project,
               value: r.total,
+              meta:
+                r.attribution === "sync_fallback" ? "sync" : "ingest",
             }))}
             max={maxProject}
           />
@@ -484,7 +502,7 @@ function Breakdown({
   max,
 }: {
   title: string;
-  rows: { label: string; value: number }[];
+  rows: { label: string; value: number; meta?: string }[];
   max: number;
 }) {
   return (
@@ -495,7 +513,12 @@ function Breakdown({
       ) : (
         <div className="flex flex-col gap-2">
           {rows.map((r) => (
-            <MoneyBar key={r.label} label={r.label} value={r.value} max={max} />
+            <MoneyBar
+              key={r.label}
+              label={r.meta ? `${r.label} · ${r.meta}` : r.label}
+              value={r.value}
+              max={max}
+            />
           ))}
         </div>
       )}

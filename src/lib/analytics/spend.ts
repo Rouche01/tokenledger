@@ -1,8 +1,16 @@
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
 import { connection } from "next/server";
 
 import { db } from "@/db";
 import { balances, providers, usageEvents } from "@/db/schema";
+
+import {
+  attributionModeFromHasIngest,
+  ingestSourceClause,
+  projectKey,
+  syncSourceClause,
+  type AttributionMode,
+} from "./attribution";
 
 export type SpendFilters = {
   provider?: string;
@@ -10,6 +18,14 @@ export type SpendFilters = {
   model?: string;
   from?: Date;
   to?: Date;
+};
+
+export type ProjectSpendRow = {
+  project: string;
+  total: number;
+  events: number;
+  /** How this project total was computed under hybrid attribution. */
+  attribution: AttributionMode;
 };
 
 function startOfUtcMonth(d = new Date()): Date {
@@ -23,8 +39,9 @@ function daysAgoUtc(days: number, d = new Date()): Date {
   return x;
 }
 
-function filterClause(filters: SpendFilters = {}) {
-  const parts = [];
+/** Base filters without hybrid source selection (money-health queries use this). */
+function filterClause(filters: SpendFilters = {}): SQL | undefined {
+  const parts: SQL[] = [];
   if (filters.provider) parts.push(eq(usageEvents.provider, filters.provider));
   if (filters.project) parts.push(eq(usageEvents.tagProject, filters.project));
   if (filters.model) parts.push(eq(usageEvents.model, filters.model));
@@ -33,12 +50,52 @@ function filterClause(filters: SpendFilters = {}) {
   return parts.length ? and(...parts) : undefined;
 }
 
+function hasIngestInScope(filters: SpendFilters): boolean {
+  const where = and(filterClause(filters), ingestSourceClause());
+  const row = db
+    .select({ n: sql<number>`count(*)` })
+    .from(usageEvents)
+    .where(where)
+    .get();
+  return Number(row?.n ?? 0) > 0;
+}
+
+/**
+ * When a project filter is active, restrict to ingest or sync for that project
+ * (hybrid). Without a project filter, return base filters only — MTD / burn /
+ * by-provider stay all-sources for wallet health.
+ */
+function filterClauseHybridForProjectFilter(
+  filters: SpendFilters,
+): SQL | undefined {
+  const base = filterClause(filters);
+  if (!filters.project) return base;
+  const source = hasIngestInScope(filters)
+    ? ingestSourceClause()
+    : syncSourceClause();
+  return base ? and(base, source) : source;
+}
+
+/** Attribution mode for the active project filter (Explore hint). */
+export async function getProjectFilterAttribution(
+  filters: SpendFilters = {},
+): Promise<AttributionMode | null> {
+  await connection();
+  if (!filters.project) return null;
+  const scoped = {
+    ...filters,
+    from: filters.from ?? startOfUtcMonth(),
+  };
+  return attributionModeFromHasIngest(hasIngestInScope(scoped));
+}
+
 export async function getOverviewMetrics() {
   await connection();
   const now = new Date();
   const mtdStart = startOfUtcMonth(now);
   const last7 = daysAgoUtc(7, now);
 
+  // Money health: all sources (sync + ingest). Do not apply hybrid here.
   const mtd = db
     .select({
       total: sql<number>`coalesce(sum(${usageEvents.costUsd}), 0)`,
@@ -73,12 +130,14 @@ export async function getOverviewMetrics() {
 }
 
 function daysInUtcMonth(d: Date): number {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  return new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0),
+  ).getUTCDate();
 }
 
 export async function getSpendByProvider(filters: SpendFilters = {}) {
   await connection();
-  const where = filterClause({
+  const where = filterClauseHybridForProjectFilter({
     ...filters,
     from: filters.from ?? startOfUtcMonth(),
   });
@@ -100,33 +159,91 @@ export async function getSpendByProvider(filters: SpendFilters = {}) {
     }));
 }
 
-export async function getSpendByProject(filters: SpendFilters = {}) {
+/**
+ * By project uses hybrid attribution per project scope:
+ * ingest rows if that project has any ingest in the window, else sync only.
+ */
+export async function getSpendByProject(
+  filters: SpendFilters = {},
+): Promise<ProjectSpendRow[]> {
   await connection();
-  const where = filterClause({
+  const scoped: SpendFilters = {
     ...filters,
     from: filters.from ?? startOfUtcMonth(),
-  });
-  return db
+  };
+  const base = filterClause(scoped);
+
+  const ingestWhere = base
+    ? and(base, ingestSourceClause())
+    : ingestSourceClause();
+  const syncWhere = base ? and(base, syncSourceClause()) : syncSourceClause();
+
+  const ingestRows = db
     .select({
       project: usageEvents.tagProject,
       total: sql<number>`coalesce(sum(${usageEvents.costUsd}), 0)`,
       events: sql<number>`count(*)`,
     })
     .from(usageEvents)
-    .where(where)
+    .where(ingestWhere)
     .groupBy(usageEvents.tagProject)
-    .orderBy(desc(sql`sum(${usageEvents.costUsd})`))
-    .all()
-    .map((r) => ({
-      project: r.project ?? "(untagged)",
-      total: Number(r.total),
-      events: Number(r.events),
-    }));
+    .all();
+
+  const syncRows = db
+    .select({
+      project: usageEvents.tagProject,
+      total: sql<number>`coalesce(sum(${usageEvents.costUsd}), 0)`,
+      events: sql<number>`count(*)`,
+    })
+    .from(usageEvents)
+    .where(syncWhere)
+    .groupBy(usageEvents.tagProject)
+    .all();
+
+  const ingestMap = new Map(
+    ingestRows.map((r) => [
+      projectKey(r.project),
+      { total: Number(r.total), events: Number(r.events) },
+    ]),
+  );
+  const syncMap = new Map(
+    syncRows.map((r) => [
+      projectKey(r.project),
+      { total: Number(r.total), events: Number(r.events) },
+    ]),
+  );
+
+  const keys = new Set([...ingestMap.keys(), ...syncMap.keys()]);
+  const merged: ProjectSpendRow[] = [];
+
+  for (const project of keys) {
+    const ingest = ingestMap.get(project);
+    if (ingest && ingest.events > 0) {
+      merged.push({
+        project,
+        total: ingest.total,
+        events: ingest.events,
+        attribution: "ingest",
+      });
+      continue;
+    }
+    const sync = syncMap.get(project);
+    if (sync && sync.events > 0) {
+      merged.push({
+        project,
+        total: sync.total,
+        events: sync.events,
+        attribution: "sync_fallback",
+      });
+    }
+  }
+
+  return merged.sort((a, b) => b.total - a.total);
 }
 
 export async function getSpendByModel(filters: SpendFilters = {}) {
   await connection();
-  const where = filterClause({
+  const where = filterClauseHybridForProjectFilter({
     ...filters,
     from: filters.from ?? startOfUtcMonth(),
   });
@@ -152,7 +269,7 @@ export async function getSpendByModel(filters: SpendFilters = {}) {
 export async function getDailySpend(filters: SpendFilters = {}, days = 30) {
   await connection();
   const from = filters.from ?? daysAgoUtc(days - 1);
-  const where = filterClause({ ...filters, from });
+  const where = filterClauseHybridForProjectFilter({ ...filters, from });
   const rows = db
     .select({
       day: sql<string>`strftime('%Y-%m-%d', ${usageEvents.occurredAt} / 1000, 'unixepoch')`,
@@ -160,8 +277,12 @@ export async function getDailySpend(filters: SpendFilters = {}, days = 30) {
     })
     .from(usageEvents)
     .where(where)
-    .groupBy(sql`strftime('%Y-%m-%d', ${usageEvents.occurredAt} / 1000, 'unixepoch')`)
-    .orderBy(sql`strftime('%Y-%m-%d', ${usageEvents.occurredAt} / 1000, 'unixepoch')`)
+    .groupBy(
+      sql`strftime('%Y-%m-%d', ${usageEvents.occurredAt} / 1000, 'unixepoch')`,
+    )
+    .orderBy(
+      sql`strftime('%Y-%m-%d', ${usageEvents.occurredAt} / 1000, 'unixepoch')`,
+    )
     .all();
 
   const map = new Map(rows.map((r) => [r.day, Number(r.total)]));
@@ -194,8 +315,7 @@ export async function getLatestBalances() {
       lastSyncAt: p.lastSyncAt,
       lastSyncError: p.lastSyncError,
       lastSyncMeta: p.lastSyncMetaJson ?? null,
-      defaultProject:
-        p.defaultTagsJson?.project ?? p.keyLabel ?? "jobsync",
+      defaultProject: p.defaultTagsJson?.project ?? p.keyLabel ?? "jobsync",
       balanceUsd: bal?.balanceUsd ?? null,
       observedAt: bal?.observedAt ?? null,
     };
@@ -226,7 +346,7 @@ export async function getFilterOptions() {
 
 export async function getRecentEvents(limit = 25, filters: SpendFilters = {}) {
   await connection();
-  const where = filterClause(filters);
+  const where = filterClauseHybridForProjectFilter(filters);
   return db
     .select()
     .from(usageEvents)
