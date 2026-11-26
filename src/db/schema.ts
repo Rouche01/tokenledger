@@ -27,7 +27,12 @@ export type BudgetPeriod = (typeof BUDGET_PERIODS)[number];
 export const ALERT_KINDS = ["budget", "low_balance", "spike"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
-export const ALERT_CHANNELS = ["discord", "email", "webhook"] as const;
+export const ALERT_CHANNELS = [
+  "telegram",
+  "webhook",
+  "email",
+  "discord",
+] as const;
 export type AlertChannel = (typeof ALERT_CHANNELS)[number];
 
 /**
@@ -187,8 +192,13 @@ export const budgets = sqliteTable(
 export const alertRules = sqliteTable("alert_rules", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   kind: text("kind").$type<AlertKind>().notNull(),
-  channel: text("channel").$type<AlertChannel>().notNull().default("discord"),
-  /** Webhook URL or email address. */
+  channel: text("channel").$type<AlertChannel>().notNull().default("telegram"),
+  /**
+   * Channel-specific destination:
+   * - telegram: chat id
+   * - webhook/discord: URL
+   * - email: address
+   */
   target: text("target").notNull(),
   /** Optional link to a budget for kind=budget. */
   budgetId: integer("budget_id").references(() => budgets.id, {
@@ -237,5 +247,7 @@ export type UsageEvent = typeof usageEvents.$inferSelect;
 export type NewUsageEvent = typeof usageEvents.$inferInsert;
 export type Balance = typeof balances.$inferSelect;
 export type Budget = typeof budgets.$inferSelect;
+export type NewBudget = typeof budgets.$inferInsert;
 export type AlertRule = typeof alertRules.$inferSelect;
+export type NewAlertRule = typeof alertRules.$inferInsert;
 export type AlertDelivery = typeof alertDeliveries.$inferSelect;

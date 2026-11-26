@@ -16,7 +16,8 @@
     "sync:openrouter": "tsx --env-file=.env cli/sync-openrouter.ts",
     "sync:openai": "tsx --env-file=.env cli/sync-openai.ts",
     "sync:anthropic": "tsx --env-file=.env cli/sync-anthropic.ts",
-    "sync:gemini": "tsx --env-file=.env cli/sync-gemini.ts"
+    "sync:gemini": "tsx --env-file=.env cli/sync-gemini.ts",
+    "alerts:check": "tsx --env-file=.env cli/check-alerts.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",

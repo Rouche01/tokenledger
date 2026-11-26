@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 
+import { budgetStatus } from "@/lib/alerts/budgets";
+import { listAlertRulesPublic } from "@/lib/alerts/rules";
 import {
   getDailySpend,
   getFilterOptions,
@@ -12,6 +14,7 @@ import {
 } from "@/lib/analytics/spend";
 import { formatUsd, formatUsdCompact } from "@/lib/money";
 
+import { BudgetsAlertsPanel } from "./budgets-alerts-panel";
 import { ConnectOpenRouterForm } from "./connect-openrouter-form";
 import { ConnectProviderForm } from "./connect-provider-form";
 import { DailyChart } from "./daily-chart";
@@ -32,17 +35,29 @@ export async function DashboardPanel({
     model: sp.model || undefined,
   };
 
-  const [overview, byProvider, byProject, byModel, daily, balances, options, recent] =
-    await Promise.all([
-      getOverviewMetrics(),
-      getSpendByProvider(filters),
-      getSpendByProject(filters),
-      getSpendByModel(filters),
-      getDailySpend(filters, 30),
-      getLatestBalances(),
-      getFilterOptions(),
-      getRecentEvents(20, filters),
-    ]);
+  const [
+    overview,
+    byProvider,
+    byProject,
+    byModel,
+    daily,
+    balances,
+    options,
+    recent,
+    budgetRows,
+    alertRules,
+  ] = await Promise.all([
+    getOverviewMetrics(),
+    getSpendByProvider(filters),
+    getSpendByProject(filters),
+    getSpendByModel(filters),
+    getDailySpend(filters, 30),
+    getLatestBalances(),
+    getFilterOptions(),
+    getRecentEvents(20, filters),
+    Promise.resolve(budgetStatus()),
+    Promise.resolve(listAlertRulesPublic()),
+  ]);
 
   const openrouter = balances.find((b) => b.slug === "openrouter");
   const openai = balances.find((b) => b.slug === "openai");
@@ -238,6 +253,8 @@ export async function DashboardPanel({
           />
         </div>
       </section>
+
+      <BudgetsAlertsPanel budgets={budgetRows} rules={alertRules} />
 
       <section className="flex flex-col gap-3">
         <SectionTitle>Recent events</SectionTitle>

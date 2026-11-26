@@ -84,12 +84,42 @@ GEMINI_API_KEY=AIza... npm run sync:gemini -- --from-env
 | `npm run sync:openai` | Sync OpenAI org costs from DB |
 | `npm run sync:anthropic` | Sync Anthropic cost report from DB |
 | `npm run sync:gemini` | Verify Gemini key (no usage pull) |
+| `npm run alerts:check` | Evaluate budgets / low balance / spikes |
 | `… -- --from-env` | One-shot seed key from env then sync |
+
+## Budgets & alerts (pluggable Notifier)
+
+Alert rules call a **`Notifier`** interface — Telegram is the default adapter; webhook/discord share the same path.
+
+```bash
+# Create a monthly budget
+curl -s -X POST http://127.0.0.1:3000/api/budgets \
+  -H 'content-type: application/json' \
+  -d '{"name":"Monthly global","amountUsd":50,"period":"monthly","scope":"global"}'
+
+# Telegram rule (bot token encrypted at rest; or set TELEGRAM_BOT_TOKEN)
+curl -s -X POST http://127.0.0.1:3000/api/alerts/rules \
+  -H 'content-type: application/json' \
+  -d '{"kind":"budget","channel":"telegram","target":"YOUR_CHAT_ID","botToken":"123:ABC"}'
+
+# Evaluate + deliver
+curl -s -X POST http://127.0.0.1:3000/api/alerts/run
+# or
+npm run alerts:check
+```
+
+**Cron** (sync all providers + run alerts):
+
+```bash
+curl -s -X POST http://127.0.0.1:3000/api/cron/sync \
+  -H "Authorization: Bearer $TOKENLEDGER_CRON_SECRET"
+```
 
 ## Status
 
 - Scaffold + Node 26 lock
 - Schema migrated (tags + `unit_type`)
 - OpenRouter / OpenAI / Anthropic / Gemini connect + sync
-- Dashboard on `/` (MTD, burn, balances, explore, multi-provider connect)
-- Next: budgets + Discord alerts
+- Budgets + pluggable alerts (Telegram / webhook)
+- Dashboard on `/` (spend, connections, budgets & alerts)
+- Next: tagged ingest API + CLI
