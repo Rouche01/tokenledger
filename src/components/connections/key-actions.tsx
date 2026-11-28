@@ -167,3 +167,105 @@ export function DisconnectPlaceholder() {
     </Button>
   );
 }
+
+/** Set Console reading or record a top-up for seed-minus-spend wallets. */
+export function ManualBalanceControls({ providerId }: { providerId: number }) {
+  const router = useRouter();
+  const [mode, setMode] = useState<"set" | "topup" | null>(null);
+  const [amount, setAmount] = useState("");
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  async function onSubmit() {
+    setError(null);
+    const value = Number(amount);
+    if (!Number.isFinite(value)) {
+      setError("Enter a valid number");
+      return;
+    }
+    try {
+      const res = await fetch("/api/balances", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(
+          mode === "set"
+            ? { mode: "set", providerId, balanceUsd: value }
+            : { mode: "topup", providerId, amountUsd: value },
+        ),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body.error ?? "Save failed");
+        return;
+      }
+      setAmount("");
+      setMode(null);
+      startTransition(() => router.refresh());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  if (!mode) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9"
+          onClick={() => setMode("set")}
+        >
+          Set balance
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9"
+          onClick={() => setMode("topup")}
+        >
+          Record top-up
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-72">
+      <p className="text-xs text-muted-foreground">
+        {mode === "set"
+          ? "Paste the Console prepaid balance (USD)."
+          : "Amount you just bought in Console (USD)."}
+      </p>
+      <Input
+        type="number"
+        inputMode="decimal"
+        min={mode === "set" ? 0 : Number.MIN_VALUE}
+        step="0.01"
+        placeholder={mode === "set" ? "e.g. 50.00" : "e.g. 20.00"}
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+      />
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          onClick={onSubmit}
+          disabled={pending || amount.trim() === ""}
+        >
+          {pending ? "Saving…" : mode === "set" ? "Save balance" : "Add top-up"}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setMode(null);
+            setAmount("");
+            setError(null);
+          }}
+        >
+          Cancel
+        </Button>
+      </div>
+      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+    </div>
+  );
+}

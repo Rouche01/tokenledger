@@ -15,10 +15,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
-const GROUP_OPTIONS: { value: ActivityGroupBy; label: string }[] = [
-  { value: "model", label: "Model" },
-  { value: "model-day", label: "Model + day" },
-  { value: "raw", label: "Raw (endpoint)" },
+const GROUP_OPTIONS: {
+  value: ActivityGroupBy;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { value: "model", label: "Model", shortLabel: "Model" },
+  { value: "model-day", label: "Model + day", shortLabel: "Model + day" },
+  { value: "raw", label: "Raw (endpoint)", shortLabel: "Raw" },
 ];
 
 function formatTokens(n: number): string {
@@ -52,7 +56,7 @@ export function RecentActivity({
 
   return (
     <section className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
           <h2 className="text-xl font-semibold tracking-tight">
             Recent activity
@@ -62,7 +66,7 @@ export function RecentActivity({
           </p>
         </div>
         <div
-          className={`inline-flex h-9 items-center rounded-lg bg-muted p-1 ${pending ? "opacity-60" : ""}`}
+          className={`flex h-9 w-full items-center rounded-lg bg-muted p-1 sm:inline-flex sm:w-auto ${pending ? "opacity-60" : ""}`}
           role="tablist"
           aria-label="Group by"
         >
@@ -74,20 +78,22 @@ export function RecentActivity({
                 type="button"
                 role="tab"
                 aria-selected={active}
+                title={opt.label}
                 onClick={() => setGroupBy(opt.value)}
                 className={
                   active
-                    ? "rounded-md bg-background px-3 py-1.5 text-sm font-medium text-foreground shadow-xs"
-                    : "rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground"
+                    ? "min-w-0 flex-1 truncate rounded-md bg-background px-2 py-1.5 text-center text-sm font-medium text-foreground shadow-xs sm:flex-none sm:px-3"
+                    : "min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-center text-sm text-muted-foreground hover:text-foreground sm:flex-none sm:px-3"
                 }
               >
-                {opt.label}
+                <span className="sm:hidden">{opt.shortLabel}</span>
+                <span className="hidden sm:inline">{opt.label}</span>
               </button>
             );
           })}
         </div>
       </div>
-      <p className="text-right text-xs text-muted-foreground">
+      <p className="text-xs text-muted-foreground sm:text-right">
         Rollups are a view layer; raw sync rows are never merged at ingest.
       </p>
 
@@ -103,12 +109,17 @@ export function RecentActivity({
             const open = expanded === row.key;
             return (
               <Card key={row.key} className="border-border p-4 shadow-xs">
-                <CardContent className="flex flex-col gap-4">
-                  <div className="flex flex-wrap items-center gap-4">
+                <CardContent className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
-                        {row.model}
-                      </p>
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="break-words text-sm font-medium sm:truncate">
+                          {row.model}
+                        </p>
+                        <span className="shrink-0 font-mono text-sm tabular-nums sm:hidden">
+                          {formatUsdCompact(row.costUsd)}
+                        </span>
+                      </div>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {formatTokens(row.inputTokens + row.outputTokens)}{" "}
                         tokens
@@ -117,43 +128,47 @@ export function RecentActivity({
                           : null}
                       </p>
                     </div>
-                    <span className="font-mono text-sm tabular-nums">
-                      {formatUsdCompact(row.costUsd)}
-                    </span>
-                    <Badge variant="secondary">
-                      {row.endpointCount} endpoint
-                      {row.endpointCount === 1 ? "" : "s"}
-                    </Badge>
-                    {row.day ? (
-                      <span
-                        className="text-sm text-muted-foreground"
-                        title={`Provider usage day ${row.day} (UTC)`}
+                    <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:items-center sm:gap-3">
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <span className="hidden font-mono text-sm tabular-nums sm:inline">
+                          {formatUsdCompact(row.costUsd)}
+                        </span>
+                        <Badge variant="secondary">
+                          {row.endpointCount} endpoint
+                          {row.endpointCount === 1 ? "" : "s"}
+                        </Badge>
+                        {row.day ? (
+                          <span
+                            className="text-xs text-muted-foreground sm:text-sm"
+                            title={`Provider usage day ${row.day} (UTC)`}
+                          >
+                            {formatUsageDay(row.day)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-9 w-fit -ml-2 justify-start px-2 sm:ml-0"
+                        onClick={() =>
+                          setExpanded((cur) =>
+                            cur === row.key ? null : row.key,
+                          )
+                        }
                       >
-                        {formatUsageDay(row.day)}
-                      </span>
-                    ) : null}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-9"
-                      onClick={() =>
-                        setExpanded((cur) =>
-                          cur === row.key ? null : row.key,
-                        )
-                      }
-                    >
-                      <span>{open ? "Hide detail" : "Show detail"}</span>
-                      {open ? (
-                        <ChevronUp className="size-4 shrink-0" />
-                      ) : (
-                        <ChevronDown className="size-4 shrink-0" />
-                      )}
-                    </Button>
+                        <span>{open ? "Hide detail" : "Show detail"}</span>
+                        {open ? (
+                          <ChevronUp className="size-4 shrink-0" />
+                        ) : (
+                          <ChevronDown className="size-4 shrink-0" />
+                        )}
+                      </Button>
+                    </div>
                   </div>
                   {open ? (
-                    <div className="ml-4 flex flex-col gap-2 rounded-md bg-muted p-3 font-mono text-xs text-muted-foreground">
+                    <div className="flex flex-col gap-2 rounded-md bg-muted p-3 font-mono text-xs text-muted-foreground sm:ml-4">
                       {row.children.map((c) => (
-                        <p key={c.id}>
+                        <p key={c.id} className="break-words">
                           {c.model ?? "(rollup)"}
                           {c.endpoint
                             ? ` · ${c.provider} / ${c.endpoint}`

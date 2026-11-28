@@ -44,14 +44,21 @@ export function ConnectionMetaLine({
     return () => window.clearInterval(id);
   }, [lastSyncAtIso]);
 
+  const parts = [
+    `project=${project}`,
+    balanceLabel,
+    `Last sync ${rel}`,
+    trailing ?? null,
+  ].filter(Boolean) as string[];
+
   return (
-    <p className="text-sm text-muted-foreground">
-      project={project}
-      {" · "}
-      {balanceLabel}
-      {" · Last sync "}
-      {rel}
-      {trailing ? ` · ${trailing}` : null}
+    <p className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
+      {parts.map((part, i) => (
+        <span key={`${i}-${part}`} className="inline-flex items-baseline gap-1.5">
+          {i > 0 ? <span aria-hidden>·</span> : null}
+          <span className="break-words">{part}</span>
+        </span>
+      ))}
     </p>
   );
 }

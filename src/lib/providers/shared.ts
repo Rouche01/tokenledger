@@ -2,13 +2,14 @@ import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
-  balances,
   providers,
   usageEvents,
   type UnitType,
   type UsageTags,
 } from "@/db/schema";
 import { hotTagsFrom } from "@/db/tags";
+
+export { recordBalance } from "@/lib/balances";
 
 /** Parse `YYYY-MM-DD` (optional time suffix) to noon UTC. */
 export function noonUtc(dateStr: string | null | undefined): Date | null {
@@ -178,19 +179,6 @@ export function upsertProviderConnection(input: {
     })
     .returning()
     .get();
-}
-
-export function recordBalance(providerId: number, balanceUsd: number | null) {
-  const now = new Date();
-  db.insert(balances)
-    .values({
-      providerId,
-      balanceUsd,
-      balanceRaw: balanceUsd,
-      currency: "USD",
-      observedAt: now,
-    })
-    .run();
 }
 
 export function markSyncOk(

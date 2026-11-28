@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import {
   DisconnectPlaceholder,
+  ManualBalanceControls,
   ReplaceKeyButton,
   SyncKeyButton,
 } from "./key-actions";
@@ -39,9 +40,9 @@ export async function ConnectionsView() {
 
   return (
     <div className="flex flex-col gap-8">
-      <section className="flex items-start justify-between gap-6">
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="flex min-w-0 flex-col gap-2">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-semibold tracking-tight">
               Connections
             </h1>
@@ -57,7 +58,7 @@ export async function ConnectionsView() {
         </div>
         <Link
           href="/connections/add"
-          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          className="inline-flex h-9 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:w-auto"
         >
           <Plus className="size-4" />
           Add provider
@@ -68,15 +69,15 @@ export async function ConnectionsView() {
         <EmptyConnections />
       ) : (
         <section className="flex flex-col gap-4">
-          <div className="flex items-end justify-between gap-4 border-b border-border pb-3">
-            <div>
+          <div className="flex flex-col gap-2 border-b border-border pb-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+            <div className="min-w-0">
               <h2 className="text-lg font-semibold">Connected providers</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Connections are (provider, key label) · each key keeps its own
                 project tags
               </p>
             </div>
-            <span className="whitespace-nowrap text-xs text-muted-foreground">
+            <span className="shrink-0 text-xs text-muted-foreground">
               {connected.length} connected key
               {connected.length === 1 ? "" : "s"}
             </span>
@@ -164,7 +165,7 @@ function ProviderCard({
   const warn = slug === "gemini";
   return (
     <Card className="overflow-hidden p-0 shadow-xs">
-      <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-border px-6 py-4">
+      <CardHeader className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6">
         <div className="flex items-center gap-2">
           <span
             className={`size-2 rounded-full ${warn ? "bg-chart-3" : "bg-primary"}`}
@@ -173,7 +174,7 @@ function ProviderCard({
         </div>
         <Link
           href={`/connections/add?provider=${slug}`}
-          className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-accent"
+          className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-accent sm:w-auto"
         >
           <Plus className="size-4" />
           Add another key
@@ -183,10 +184,10 @@ function ProviderCard({
         {keys.map((c, i) => (
           <div
             key={c.providerId}
-            className={`flex flex-col gap-0 px-6 py-5 ${i < keys.length - 1 ? "border-b border-border" : ""}`}
+            className={`px-4 py-5 sm:px-6 ${i < keys.length - 1 ? "border-b border-border" : ""}`}
           >
-            <div className="flex items-start justify-between gap-6">
-              <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="secondary" className="font-mono">
                     {c.keyLabel || c.defaultProject || "primary"}
@@ -208,7 +209,9 @@ function ProviderCard({
                   project={c.defaultProject}
                   balanceLabel={
                     c.balanceUsd != null
-                      ? formatUsd(c.balanceUsd)
+                      ? c.balanceSource === "manual"
+                        ? `${formatUsd(c.balanceUsd)} estimated`
+                        : formatUsd(c.balanceUsd)
                       : "No prepaid balance"
                   }
                   lastSyncAtIso={c.lastSyncAt?.toISOString() ?? null}
@@ -220,24 +223,35 @@ function ProviderCard({
                         : null
                   }
                 />
+                {c.balanceSource === "manual" && c.spendSinceSeedUsd > 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Manual seed {formatUsd(c.balanceSeedUsd)} −{" "}
+                    {formatUsd(c.spendSinceSeedUsd)} spend since seed
+                  </p>
+                ) : null}
                 <p className="text-sm text-muted-foreground">{hint}</p>
                 {c.lastSyncError ? (
                   <p className="text-sm text-destructive">{c.lastSyncError}</p>
                 ) : null}
               </div>
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                <SyncKeyButton
-                  slug={slug}
-                  providerId={c.providerId}
-                  label={warn ? "Verify key" : "Sync"}
-                  variant={warn ? "outline" : "default"}
-                />
-                <ReplaceKeyButton
-                  slug={slug}
-                  keyLabel={c.keyLabel || c.defaultProject || "primary"}
-                  placeholder={PLACEHOLDERS[slug] ?? "API key"}
-                />
-                <DisconnectPlaceholder />
+              <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                  <SyncKeyButton
+                    slug={slug}
+                    providerId={c.providerId}
+                    label={warn ? "Verify key" : "Sync"}
+                    variant={warn ? "outline" : "default"}
+                  />
+                  <ReplaceKeyButton
+                    slug={slug}
+                    keyLabel={c.keyLabel || c.defaultProject || "primary"}
+                    placeholder={PLACEHOLDERS[slug] ?? "API key"}
+                  />
+                  <DisconnectPlaceholder />
+                </div>
+                {c.balanceSource !== "api" ? (
+                  <ManualBalanceControls providerId={c.providerId} />
+                ) : null}
               </div>
             </div>
           </div>

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Wallet } from "lucide-react";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
@@ -28,6 +27,9 @@ import { ExploreFilters } from "./explore-filters";
 import { RecentActivity } from "./recent-activity";
 import { RelativeSync } from "./relative-sync";
 import { SpendBar } from "./spend-bar";
+
+/** Max connection rows on Overview before "+N more". */
+const OVERVIEW_CONNECTIONS_CAP = 3;
 
 function parseGroupBy(value: string | undefined): ActivityGroupBy {
   if (value === "model" || value === "raw" || value === "model-day") return value;
@@ -79,25 +81,35 @@ export async function OverviewPanel({
     getProjectFilterAttribution(filters),
   ]);
 
-  const openrouterKeys = balances.filter(
-    (b) => b.slug === "openrouter" && b.hasKey,
-  );
-  const connected = balances.filter((b) => b.hasKey);
-  const openrouterBalanceSum = openrouterKeys.reduce(
+  const connected = balances
+    .filter((b) => b.hasKey)
+    .sort(
+      (a, b) =>
+        (b.lastSyncAt?.getTime() ?? 0) - (a.lastSyncAt?.getTime() ?? 0),
+    );
+  const prepaidWallets = connected.filter((b) => b.balanceUsd != null);
+  const prepaidSum = prepaidWallets.reduce(
     (sum, b) => sum + (b.balanceUsd ?? 0),
     0,
   );
-  const openrouterHasBalance = openrouterKeys.some((b) => b.balanceUsd != null);
+  const hasPrepaid = prepaidWallets.length > 0;
+  const prepaidHint = hasPrepaid
+    ? prepaidWallets.length <= 2
+      ? prepaidWallets
+          .map((b) => `${b.displayName} ${formatUsd(b.balanceUsd)}`)
+          .join(" · ")
+      : `${prepaidWallets.length} wallets`
+    : "No prepaid balances synced";
+
+  const visibleConnections = connected.slice(0, OVERVIEW_CONNECTIONS_CAP);
+  const hiddenConnectionCount = Math.max(
+    0,
+    connected.length - OVERVIEW_CONNECTIONS_CAP,
+  );
+
   const maxProvider = Math.max(...byProvider.map((r) => r.total), 0);
   const maxProject = Math.max(...byProject.map((r) => r.total), 0);
   const maxModel = Math.max(...byModel.map((r) => r.total), 0);
-
-  const featured =
-    openrouterKeys.sort(
-      (a, b) =>
-        (b.lastSyncAt?.getTime() ?? 0) - (a.lastSyncAt?.getTime() ?? 0),
-    )[0] ?? connected[0];
-  const hasManagement = connected.some((b) => b.lastSyncMeta?.isManagementKey);
 
   return (
     <div className="flex flex-col gap-8">
@@ -129,16 +141,10 @@ export async function OverviewPanel({
           hint="At current pace"
         />
         <MetricCard
-          label="OpenRouter balance"
-          value={
-            openrouterHasBalance
-              ? formatUsd(openrouterBalanceSum)
-              : formatUsd(null)
-          }
-          hint={
-            openrouterHasBalance ? "Prepaid · healthy" : "not synced yet · prepaid"
-          }
-          accent={openrouterHasBalance}
+          label="Prepaid wallets"
+          value={hasPrepaid ? formatUsd(prepaidSum) : formatUsd(null)}
+          hint={prepaidHint}
+          accent={hasPrepaid}
         />
       </section>
 
@@ -156,27 +162,8 @@ export async function OverviewPanel({
               Manage
             </Link>
           </div>
-          <div className="mt-6 flex flex-col gap-5">
-            {openrouterHasBalance ? (
-              <Badge
-                variant="secondary"
-                className="w-fit gap-1.5 font-mono text-xs"
-              >
-                <Wallet className="size-3.5" />
-                {formatUsd(openrouterBalanceSum)} available
-              </Badge>
-            ) : null}
-            {featured ? (
-              <div className="flex items-center gap-2">
-                <span className="size-2 rounded-full bg-primary" />
-                <span className="text-sm font-medium">
-                  {featured.displayName} connected
-                </span>
-                <RelativeSync
-                  atIso={featured.lastSyncAt?.toISOString() ?? null}
-                />
-              </div>
-            ) : (
+          <div className="mt-5 flex flex-col gap-4">
+            {connected.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No providers connected yet.{" "}
                 <Link
@@ -186,11 +173,52 @@ export async function OverviewPanel({
                   Add provider
                 </Link>
               </p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {visibleConnections.map((c) => {
+                  const label = c.keyLabel || c.defaultProject;
+                  return (
+                    <li
+                      key={c.providerId}
+                      className="flex items-start justify-between gap-3"
+                    >
+                      <div className="flex min-w-0 items-start gap-2">
+                        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
+                        <div className="min-w-0 flex flex-col gap-0.5">
+                          <p className="truncate text-sm font-medium">
+                            {c.displayName}
+                            {label ? (
+                              <span className="ml-1.5 font-mono text-xs font-normal text-muted-foreground">
+                                {label}
+                              </span>
+                            ) : null}
+                          </p>
+                          <RelativeSync
+                            atIso={c.lastSyncAt?.toISOString() ?? null}
+                            compact
+                          />
+                        </div>
+                      </div>
+                      {c.balanceUsd != null ? (
+                        <span className="shrink-0 font-mono text-sm tabular-nums text-muted-foreground">
+                          {formatUsd(c.balanceUsd)}
+                        </span>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-            <p className="text-sm leading-6 text-muted-foreground">
-              {hasManagement
-                ? "Management key activity sync provides the detail behind these rollups."
-                : "Connect a management key for per-model /activity detail behind these rollups."}
+            {hiddenConnectionCount > 0 ? (
+              <Link
+                href="/connections"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                +{hiddenConnectionCount} more · Manage
+              </Link>
+            ) : null}
+            <p className="text-xs leading-5 text-muted-foreground">
+              Sync pulls usage into Tokenledger · keys stay local.
             </p>
             <Link
               href="/budgets"

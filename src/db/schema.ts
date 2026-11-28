@@ -35,6 +35,10 @@ export const ALERT_CHANNELS = [
 ] as const;
 export type AlertChannel = (typeof ALERT_CHANNELS)[number];
 
+/** How a balance row was recorded — manual seeds use seed-minus-spend. */
+export const BALANCE_SOURCES = ["api", "manual"] as const;
+export type BalanceSource = (typeof BALANCE_SOURCES)[number];
+
 /**
  * Freeform tags on usage. Indie-first keys are first-class hot columns;
  * Wedge B keys (feature / team / customer) live here too from day one.
@@ -153,6 +157,8 @@ export const balances = sqliteTable(
     /** Raw provider units when not USD (e.g. credits). */
     balanceRaw: real("balance_raw"),
     currency: text("currency").notNull().default("USD"),
+    /** api = live provider wallet; manual = seed for seed-minus-spend. */
+    source: text("source").$type<BalanceSource>().notNull().default("api"),
     observedAt: integer("observed_at", { mode: "timestamp_ms" }).notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()

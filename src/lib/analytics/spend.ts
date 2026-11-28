@@ -2,7 +2,8 @@ import { and, desc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
 import { connection } from "next/server";
 
 import { db } from "@/db";
-import { balances, providers, usageEvents } from "@/db/schema";
+import { providers, usageEvents } from "@/db/schema";
+import { getEffectiveBalance } from "@/lib/balances";
 
 import {
   attributionModeFromHasIngest,
@@ -340,13 +341,7 @@ export async function getLatestBalances() {
   await connection();
   const providerRows = db.select().from(providers).all();
   return providerRows.map((p) => {
-    const bal = db
-      .select()
-      .from(balances)
-      .where(eq(balances.providerId, p.id))
-      .orderBy(desc(balances.observedAt))
-      .limit(1)
-      .get();
+    const effective = getEffectiveBalance(p.id);
     return {
       providerId: p.id,
       slug: p.slug,
@@ -357,8 +352,12 @@ export async function getLatestBalances() {
       lastSyncError: p.lastSyncError,
       lastSyncMeta: p.lastSyncMetaJson ?? null,
       defaultProject: p.defaultTagsJson?.project ?? p.keyLabel ?? "jobsync",
-      balanceUsd: bal?.balanceUsd ?? null,
-      observedAt: bal?.observedAt ?? null,
+      balanceUsd: effective.balanceUsd,
+      balanceSource: effective.balanceSource,
+      balanceSeedUsd: effective.balanceSeedUsd,
+      balanceSeedAt: effective.balanceSeedAt,
+      spendSinceSeedUsd: effective.spendSinceSeedUsd,
+      observedAt: effective.observedAt,
     };
   });
 }

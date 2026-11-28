@@ -1,15 +1,15 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
   alertDeliveries,
   alertRules,
-  balances,
   budgets,
   providers,
   type AlertRule,
   type Budget,
 } from "@/db/schema";
+import { getEffectiveBalance } from "@/lib/balances";
 import { formatUsd } from "@/lib/money";
 
 import { getNotifier } from "./notifiers";
@@ -139,14 +139,8 @@ function evalLowBalance(rule: AlertRule, now: Date): AlertPayload[] {
 
   for (const p of providerRows) {
     if (providerSlug && p.slug !== providerSlug) continue;
-    const bal = db
-      .select()
-      .from(balances)
-      .where(eq(balances.providerId, p.id))
-      .orderBy(desc(balances.observedAt))
-      .limit(1)
-      .get();
-    if (bal?.balanceUsd == null) continue;
+    const bal = getEffectiveBalance(p.id);
+    if (bal.balanceUsd == null) continue;
     if (bal.balanceUsd > floor) continue;
 
     const day = now.toISOString().slice(0, 10);
@@ -155,13 +149,16 @@ function evalLowBalance(rule: AlertRule, now: Date): AlertPayload[] {
       title: `Low balance — ${p.displayName}`,
       body: [
         `Balance ${formatUsd(bal.balanceUsd)} is at or below floor ${formatUsd(floor)}.`,
-        "Top up prepaid credits or pause spend.",
+        bal.balanceSource === "manual"
+          ? "Estimated from manual seed − spend · top up in Console then Record top-up here."
+          : "Top up prepaid credits or pause spend.",
       ].join("\n"),
       fingerprint: `low_balance:${p.id}:${day}:${floor}`,
       meta: {
         providerId: p.id,
         slug: p.slug,
         balanceUsd: bal.balanceUsd,
+        balanceSource: bal.balanceSource,
         floorUsd: floor,
       },
     });
