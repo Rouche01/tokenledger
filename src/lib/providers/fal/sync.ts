@@ -12,6 +12,7 @@ import {
   validateFalApiKey,
 } from "./client";
 import { featureForFalEndpoint } from "./models";
+import { falBillingExternalId } from "./match";
 import type { FalBillingEvent } from "./types";
 import {
   getPrimaryProvider,
@@ -54,11 +55,6 @@ function costFromEvent(ev: FalBillingEvent): number {
     return ev.cost_estimate_nano_usd / 1_000_000_000;
   }
   return 0;
-}
-
-function externalIdFor(providerId: number, ev: FalBillingEvent): string {
-  const rid = ev.request_id || "unknown";
-  return `fal:${providerId}:billing:${rid}`;
 }
 
 export async function syncFalProvider(
@@ -128,7 +124,7 @@ export async function syncFalProvider(
         occurredAt,
         unitType: unitTypeFromFal(ev.unit),
         units,
-        externalId: externalIdFor(provider.id, ev),
+        externalId: falBillingExternalId(provider.id, ev.request_id || "unknown"),
         tags,
       });
       eventRows += 1;
