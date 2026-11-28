@@ -76,6 +76,14 @@ function Field({
   );
 }
 
+function CodeBlock({ children }: { children: string }) {
+  return (
+    <pre className="mt-3 overflow-x-auto rounded-md border border-border bg-muted px-4 py-3 font-mono text-xs leading-5 text-muted-foreground whitespace-pre-wrap break-all">
+      {children}
+    </pre>
+  );
+}
+
 export function GuideView() {
   return (
     <div className="mx-auto w-full max-w-6xl px-6 pt-8 pb-12">
@@ -157,18 +165,159 @@ export function GuideView() {
               Sync & ingest
             </h2>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Sync pulls provider billing and usage into SQLite while source
-              rows stay granular.
-            </p>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Use tagged ingest for app traffic (for example, stylens) when
-              provider sync cannot attribute it.
+              Sync pulls provider billing into SQLite (wallet health). Tagged
+              ingest records app traffic with project / agent / feature so
+              Explore can attribute spend — use it when sync cannot (Gemini,
+              Fal image calls mid-request, or any LLM call you want tagged).
             </p>
             <Callout>
               Each connection is a (provider, key label) pair. Keep jobsync and
               stylens as separate OpenRouter keys; adding a label never replaces
-              a sibling key.
+              a sibling key. Pass the same{" "}
+              <span className="font-mono text-xs">keyLabel</span> on ingest so
+              connection defaults merge in.
             </Callout>
+
+            <h3 className="mt-6 text-sm font-semibold tracking-tight">
+              Soft-enable from your app
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Point the app at this Tokenledger instance. If either env var is
+              missing, skip ingest (no-op) — do not fail the product path.
+            </p>
+            <ul className="mt-3 list-disc pl-5 text-sm leading-6 text-muted-foreground">
+              <li className="mb-1">
+                <span className="font-mono text-xs text-foreground">
+                  TOKENLEDGER_URL
+                </span>{" "}
+                — base URL, e.g.{" "}
+                <span className="font-mono text-xs">http://127.0.0.1:3000</span>
+              </li>
+              <li>
+                <span className="font-mono text-xs text-foreground">
+                  TOKENLEDGER_INGEST_SECRET
+                </span>{" "}
+                — same value as in Tokenledger{" "}
+                <span className="font-mono text-xs">.env</span>. Send as{" "}
+                <span className="font-mono text-xs">
+                  Authorization: Bearer …
+                </span>{" "}
+                or{" "}
+                <span className="font-mono text-xs">
+                  x-tokenledger-ingest-secret
+                </span>
+                . If the secret is unset here, HTTP ingest stays open for local
+                dogfood.
+              </li>
+            </ul>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">
+              Fire-and-forget: log failures, never throw into the request that
+              served the user (on Cloudflare Workers, schedule with{" "}
+              <span className="font-mono text-xs">waitUntil</span>).
+            </p>
+
+            <h3 className="mt-6 text-sm font-semibold tracking-tight">
+              Two endpoints
+            </h3>
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="POST /api/ingest/from-response">
+                LLM calls. Send{" "}
+                <span className="font-mono text-xs">adapter</span> (
+                <span className="font-mono text-xs">
+                  openai | anthropic | openrouter
+                </span>
+                ) plus the raw provider JSON. Tokenledger extracts model,
+                tokens, and cost. Prefer responses that include a stable{" "}
+                <span className="font-mono text-xs">id</span> for idempotent
+                upserts.
+              </Field>
+              <Field label="POST /api/ingest">
+                Non-token or hand-built rows — Fal images, Ollama, custom
+                units. Set{" "}
+                <span className="font-mono text-xs">unitType</span> (
+                <span className="font-mono text-xs">
+                  image | request | tokens | …
+                </span>
+                ), <span className="font-mono text-xs">units</span>, and{" "}
+                <span className="font-mono text-xs">costUsd</span> when you know
+                them. Pass{" "}
+                <span className="font-mono text-xs">externalId</span> (e.g. Fal
+                request id) when available.
+              </Field>
+            </div>
+
+            <h3 className="mt-6 text-sm font-semibold tracking-tight">
+              Tags that matter
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Always set{" "}
+              <span className="font-mono text-xs">project</span> and usually{" "}
+              <span className="font-mono text-xs">keyLabel</span>. Add{" "}
+              <span className="font-mono text-xs">agent</span> and{" "}
+              <span className="font-mono text-xs">feature</span> at the call
+              site (e.g.{" "}
+              <span className="font-mono text-xs">style-analysis</span>,{" "}
+              <span className="font-mono text-xs">segment</span>). Use{" "}
+              <span className="font-mono text-xs">source: &quot;middleware&quot;</span>{" "}
+              (or similar) for live app traffic;{" "}
+              <span className="font-mono text-xs">source: &quot;smoke&quot;</span>{" "}
+              hides fixtures from dashboards.
+            </p>
+            <Callout>
+              After a project has any ingest rows, Explore project totals use
+              ingest only for that project — not ingest + sync — so connection
+              defaults do not double-count.
+            </Callout>
+
+            <h3 className="mt-6 text-sm font-semibold tracking-tight">
+              Copy-paste
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              LLM (from-response):
+            </p>
+            <CodeBlock>
+              {`curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \\
+  -H 'content-type: application/json' \\
+  -H "authorization: Bearer $TOKENLEDGER_INGEST_SECRET" \\
+  -d '{
+    "adapter":"anthropic",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"style-analysis",
+    "feature":"tryon",
+    "source":"middleware",
+    "response":{"id":"msg_…","model":"claude-sonnet-4","usage":{"input_tokens":100,"output_tokens":40}}
+  }'`}
+            </CodeBlock>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              Fal / image (explicit event):
+            </p>
+            <CodeBlock>
+              {`curl -s -X POST http://127.0.0.1:3000/api/ingest \\
+  -H 'content-type: application/json' \\
+  -H "authorization: Bearer $TOKENLEDGER_INGEST_SECRET" \\
+  -d '{
+    "provider":"fal",
+    "model":"fal-ai/nano-banana/edit",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "feature":"edit",
+    "agent":"fal",
+    "source":"middleware",
+    "unitType":"image",
+    "units":1,
+    "externalId":"fal-req-…"
+  }'`}
+            </CodeBlock>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              Local CLI (writes SQLite; server optional):{" "}
+              <span className="font-mono text-xs">
+                npm run ingest -- --provider … --project stylens …
+              </span>
+              . Scaffold a thin helper in your app (soft-enable + the two POSTs)
+              rather than adding a package — coding agents can copy this shape
+              in a few lines.
+            </p>
           </section>
 
           <section
