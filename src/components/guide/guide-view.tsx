@@ -1,7 +1,24 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import {
+  curlEventExample,
+  curlFromResponseExample,
+  INGEST_AUTH,
+  INGEST_ENDPOINTS,
+  INGEST_ENV,
+  INGEST_HYBRID_ATTRIBUTION,
+  INGEST_RESPONSE_ADAPTERS,
+  INGEST_SOFT_ENABLE,
+  INGEST_UNIT_TYPES,
+} from "@/lib/ingest/contract";
+
 import { GuideToc } from "./guide-toc";
+
+const ADAPTERS_LABEL = INGEST_RESPONSE_ADAPTERS.join(" | ");
+const UNIT_TYPES_LABEL = INGEST_UNIT_TYPES.join(" | ");
+const FROM_RESPONSE_LABEL = `${INGEST_ENDPOINTS.fromResponse.method} ${INGEST_ENDPOINTS.fromResponse.path}`;
+const EVENT_LABEL = `${INGEST_ENDPOINTS.event.method} ${INGEST_ENDPOINTS.event.path}`;
 
 const PROVIDERS = [
   {
@@ -182,67 +199,46 @@ export function GuideView() {
               Soft-enable from your app
             </h3>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Point the app at this Tokenledger instance. If either env var is
-              missing, skip ingest (no-op) — do not fail the product path.
+              {INGEST_SOFT_ENABLE.rule}
             </p>
             <ul className="mt-3 list-disc pl-5 text-sm leading-6 text-muted-foreground">
               <li className="mb-1">
                 <span className="font-mono text-xs text-foreground">
-                  TOKENLEDGER_URL
+                  {INGEST_ENV.url}
                 </span>{" "}
                 — base URL, e.g.{" "}
-                <span className="font-mono text-xs">http://127.0.0.1:3000</span>
+                <span className="font-mono text-xs">{INGEST_ENV.defaultUrl}</span>
               </li>
               <li>
                 <span className="font-mono text-xs text-foreground">
-                  TOKENLEDGER_INGEST_SECRET
+                  {INGEST_ENV.secret}
                 </span>{" "}
                 — same value as in Tokenledger{" "}
                 <span className="font-mono text-xs">.env</span>. Send as{" "}
                 <span className="font-mono text-xs">
-                  Authorization: Bearer …
+                  {INGEST_AUTH.authorizationHeader}: {INGEST_AUTH.bearerScheme} …
                 </span>{" "}
                 or{" "}
-                <span className="font-mono text-xs">
-                  x-tokenledger-ingest-secret
-                </span>
-                . If the secret is unset here, HTTP ingest stays open for local
-                dogfood.
+                <span className="font-mono text-xs">{INGEST_AUTH.secretHeader}</span>
+                . {INGEST_SOFT_ENABLE.serverSecretOptional}
               </li>
             </ul>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Fire-and-forget: log failures, never throw into the request that
-              served the user (on Cloudflare Workers, schedule with{" "}
-              <span className="font-mono text-xs">waitUntil</span>).
+              {INGEST_SOFT_ENABLE.fireAndForget}
             </p>
 
             <h3 className="mt-6 text-sm font-semibold tracking-tight">
               Two endpoints
             </h3>
             <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="POST /api/ingest/from-response">
-                LLM calls. Send{" "}
-                <span className="font-mono text-xs">adapter</span> (
-                <span className="font-mono text-xs">
-                  openai | anthropic | openrouter
-                </span>
-                ) plus the raw provider JSON. Tokenledger extracts model,
-                tokens, and cost. Prefer responses that include a stable{" "}
-                <span className="font-mono text-xs">id</span> for idempotent
-                upserts.
+              <Field label={FROM_RESPONSE_LABEL}>
+                {INGEST_ENDPOINTS.fromResponse.summary} Adapters:{" "}
+                <span className="font-mono text-xs">{ADAPTERS_LABEL}</span>.
               </Field>
-              <Field label="POST /api/ingest">
-                Non-token or hand-built rows — Fal images, Ollama, custom
-                units. Set{" "}
-                <span className="font-mono text-xs">unitType</span> (
-                <span className="font-mono text-xs">
-                  image | request | tokens | …
-                </span>
-                ), <span className="font-mono text-xs">units</span>, and{" "}
-                <span className="font-mono text-xs">costUsd</span> when you know
-                them. Pass{" "}
-                <span className="font-mono text-xs">externalId</span> (e.g. Fal
-                request id) when available.
+              <Field label={EVENT_LABEL}>
+                {INGEST_ENDPOINTS.event.summary}{" "}
+                <span className="font-mono text-xs">unitType</span>:{" "}
+                <span className="font-mono text-xs">{UNIT_TYPES_LABEL}</span>.
               </Field>
             </div>
 
@@ -263,11 +259,7 @@ export function GuideView() {
               <span className="font-mono text-xs">source: &quot;smoke&quot;</span>{" "}
               hides fixtures from dashboards.
             </p>
-            <Callout>
-              After a project has any ingest rows, Explore project totals use
-              ingest only for that project — not ingest + sync — so connection
-              defaults do not double-count.
-            </Callout>
+            <Callout>{INGEST_HYBRID_ATTRIBUTION}</Callout>
 
             <h3 className="mt-6 text-sm font-semibold tracking-tight">
               Copy-paste
@@ -275,40 +267,11 @@ export function GuideView() {
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               LLM (from-response):
             </p>
-            <CodeBlock>
-              {`curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \\
-  -H 'content-type: application/json' \\
-  -H "authorization: Bearer $TOKENLEDGER_INGEST_SECRET" \\
-  -d '{
-    "adapter":"anthropic",
-    "project":"stylens",
-    "keyLabel":"stylens",
-    "agent":"style-analysis",
-    "feature":"tryon",
-    "source":"middleware",
-    "response":{"id":"msg_…","model":"claude-sonnet-4","usage":{"input_tokens":100,"output_tokens":40}}
-  }'`}
-            </CodeBlock>
+            <CodeBlock>{curlFromResponseExample()}</CodeBlock>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
               Fal / image (explicit event):
             </p>
-            <CodeBlock>
-              {`curl -s -X POST http://127.0.0.1:3000/api/ingest \\
-  -H 'content-type: application/json' \\
-  -H "authorization: Bearer $TOKENLEDGER_INGEST_SECRET" \\
-  -d '{
-    "provider":"fal",
-    "model":"fal-ai/nano-banana/edit",
-    "project":"stylens",
-    "keyLabel":"stylens",
-    "feature":"edit",
-    "agent":"fal",
-    "source":"middleware",
-    "unitType":"image",
-    "units":1,
-    "externalId":"fal-req-…"
-  }'`}
-            </CodeBlock>
+            <CodeBlock>{curlEventExample()}</CodeBlock>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
               Local CLI (writes SQLite; server optional):{" "}
               <span className="font-mono text-xs">

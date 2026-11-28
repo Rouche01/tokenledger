@@ -1,0 +1,229 @@
+/**
+ * Canonical ingest contract — single source for Guide, README pointers, and MCP.
+ * Keep field lists here; do not hardcode adapters/unitTypes/endpoints in docs UI.
+ */
+import { UNIT_TYPES } from "@/db/schema";
+import { PROJECT_PRESETS } from "@/lib/ingest/defaults";
+import { RESPONSE_ADAPTERS } from "@/lib/ingest/from-response/dispatch";
+
+export const INGEST_CONTRACT_VERSION = 1 as const;
+
+export const INGEST_ENV = {
+  url: "TOKENLEDGER_URL",
+  secret: "TOKENLEDGER_INGEST_SECRET",
+  defaultUrl: "http://127.0.0.1:3000",
+} as const;
+
+export const INGEST_AUTH = {
+  /** `Authorization: Bearer <TOKENLEDGER_INGEST_SECRET>` */
+  bearerScheme: "Bearer",
+  authorizationHeader: "authorization",
+  /** Alternate header with the raw secret (no Bearer prefix). */
+  secretHeader: "x-tokenledger-ingest-secret",
+} as const;
+
+export const INGEST_ENDPOINTS = {
+  event: {
+    method: "POST",
+    path: "/api/ingest",
+    summary:
+      "Hand-built or non-token spend (Fal images, Ollama, custom units). Set unitType, units, costUsd when known; pass externalId for idempotency.",
+  },
+  fromResponse: {
+    method: "POST",
+    path: "/api/ingest/from-response",
+    summary:
+      "LLM calls. Send adapter + raw provider JSON; Tokenledger extracts model, tokens, and cost. Prefer responses with a stable id.",
+  },
+} as const;
+
+export const INGEST_RESPONSE_ADAPTERS = RESPONSE_ADAPTERS;
+
+export const INGEST_UNIT_TYPES = UNIT_TYPES;
+
+/** Call-site / body tag fields agents should set. */
+export const INGEST_TAG_FIELDS = [
+  {
+    name: "project",
+    required: true,
+    note: "Always set. Presets: jobsync, stylens, relay-os, voltmem (or any string).",
+  },
+  {
+    name: "keyLabel",
+    required: false,
+    note: "Match a Connections key label so defaultTags merge in.",
+  },
+  {
+    name: "agent",
+    required: false,
+    note: "Call-site agent name (e.g. style-analysis).",
+  },
+  {
+    name: "feature",
+    required: false,
+    note: "Call-site feature (e.g. tryon, segment).",
+  },
+  {
+    name: "team",
+    required: false,
+    note: "Optional Wedge B tag.",
+  },
+  {
+    name: "customer",
+    required: false,
+    note: "Optional Wedge B tag.",
+  },
+  {
+    name: "source",
+    required: false,
+    note: 'Live app traffic: "middleware" (or similar). Fixtures: "smoke" (hidden from dashboards).',
+  },
+] as const;
+
+export const INGEST_SOFT_ENABLE = {
+  rule: "If TOKENLEDGER_URL or TOKENLEDGER_INGEST_SECRET is missing in the app, skip ingest (no-op). Do not fail the product path.",
+  fireAndForget:
+    "Log ingest failures; never throw into the user-facing request. On Cloudflare Workers, schedule with waitUntil.",
+  serverSecretOptional:
+    "If TOKENLEDGER_INGEST_SECRET is unset on the Tokenledger server, HTTP ingest stays open for local dogfood.",
+} as const;
+
+export const INGEST_HYBRID_ATTRIBUTION =
+  "After a project has any ingest rows, Explore project totals use ingest only for that project — not ingest + sync — so connection-tagged sync does not double-count.";
+
+export const INGEST_NON_GOALS = [
+  "Runtime npm/pypi client SDK (apps use fetch + soft-enable helper)",
+  "Universal webhook that accepts arbitrary provider JSON without an explicit adapter",
+  "Writing SQLite from external apps (always HTTP → running Tokenledger)",
+] as const;
+
+export type IngestContract = {
+  version: typeof INGEST_CONTRACT_VERSION;
+  env: typeof INGEST_ENV;
+  auth: typeof INGEST_AUTH;
+  endpoints: typeof INGEST_ENDPOINTS;
+  responseAdapters: readonly string[];
+  unitTypes: readonly string[];
+  tagFields: typeof INGEST_TAG_FIELDS;
+  projectPresets: string[];
+  softEnable: typeof INGEST_SOFT_ENABLE;
+  hybridAttribution: typeof INGEST_HYBRID_ATTRIBUTION;
+  nonGoals: typeof INGEST_NON_GOALS;
+};
+
+/** Structured contract for MCP tools and JSON consumers. */
+export function getIngestContract(): IngestContract {
+  return {
+    version: INGEST_CONTRACT_VERSION,
+    env: INGEST_ENV,
+    auth: INGEST_AUTH,
+    endpoints: INGEST_ENDPOINTS,
+    responseAdapters: [...INGEST_RESPONSE_ADAPTERS],
+    unitTypes: [...INGEST_UNIT_TYPES],
+    tagFields: INGEST_TAG_FIELDS,
+    projectPresets: Object.keys(PROJECT_PRESETS).filter(
+      (k) => k !== "relay", // alias of relay-os
+    ),
+    softEnable: INGEST_SOFT_ENABLE,
+    hybridAttribution: INGEST_HYBRID_ATTRIBUTION,
+    nonGoals: INGEST_NON_GOALS,
+  };
+}
+
+/** Human/agent-readable brief (Guide excerpts, MCP ingest_contract tool). */
+export function formatIngestContractMarkdown(
+  contract: IngestContract = getIngestContract(),
+): string {
+  const adapters = contract.responseAdapters.join(" | ");
+  const units = contract.unitTypes.join(" | ");
+  const tags = contract.tagFields
+    .map(
+      (t) =>
+        `- \`${t.name}\`${t.required ? " (required)" : ""} — ${t.note}`,
+    )
+    .join("\n");
+  const nonGoals = contract.nonGoals.map((g) => `- ${g}`).join("\n");
+
+  return `# Tokenledger ingest contract (v${contract.version})
+
+## Endpoints
+
+- \`${contract.endpoints.fromResponse.method} ${contract.endpoints.fromResponse.path}\` — ${contract.endpoints.fromResponse.summary}
+- \`${contract.endpoints.event.method} ${contract.endpoints.event.path}\` — ${contract.endpoints.event.summary}
+
+## Auth
+
+- Env (app → Tokenledger): \`${contract.env.url}\`, \`${contract.env.secret}\`
+- Default URL: \`${contract.env.defaultUrl}\`
+- Headers: \`${contract.auth.authorizationHeader}: ${contract.auth.bearerScheme} <secret>\` or \`${contract.auth.secretHeader}: <secret>\`
+- ${contract.softEnable.serverSecretOptional}
+
+## Soft-enable
+
+- ${contract.softEnable.rule}
+- ${contract.softEnable.fireAndForget}
+
+## from-response adapters
+
+\`${adapters}\`
+
+## unitType values
+
+\`${units}\`
+
+## Tags
+
+${tags}
+
+## Project presets
+
+\`${contract.projectPresets.join("`, `")}\`
+
+## Hybrid attribution
+
+${contract.hybridAttribution}
+
+## Non-goals
+
+${nonGoals}
+`;
+}
+
+export function curlFromResponseExample(
+  baseUrl: string = INGEST_ENV.defaultUrl,
+): string {
+  const { path } = INGEST_ENDPOINTS.fromResponse;
+  return `curl -s -X POST ${baseUrl}${path} \\
+  -H 'content-type: application/json' \\
+  -H "authorization: Bearer $${INGEST_ENV.secret}" \\
+  -d '{
+    "adapter":"anthropic",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"style-analysis",
+    "feature":"tryon",
+    "source":"middleware",
+    "response":{"id":"msg_…","model":"claude-sonnet-4","usage":{"input_tokens":100,"output_tokens":40}}
+  }'`;
+}
+
+export function curlEventExample(
+  baseUrl: string = INGEST_ENV.defaultUrl,
+): string {
+  const { path } = INGEST_ENDPOINTS.event;
+  return `curl -s -X POST ${baseUrl}${path} \\
+  -H 'content-type: application/json' \\
+  -H "authorization: Bearer $${INGEST_ENV.secret}" \\
+  -d '{
+    "provider":"fal",
+    "model":"fal-ai/nano-banana/edit",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "feature":"edit",
+    "agent":"fal",
+    "source":"middleware",
+    "unitType":"image",
+    "units":1,
+    "externalId":"fal-req-…"
+  }'`;
+}

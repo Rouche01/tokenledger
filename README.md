@@ -91,6 +91,8 @@ FAL_KEY=... npm run sync:fal -- --from-env --key-label stylens
 
 ## Tagged ingest (CLI + API)
 
+Canonical field list / soft-enable rules (shared with Guide + future MCP): `src/lib/ingest/contract.ts` (`getIngestContract()`, `formatIngestContractMarkdown()`).
+
 For agents/scripts when provider sync has no tags (Ollama, local tools, custom wrappers):
 
 ```bash
