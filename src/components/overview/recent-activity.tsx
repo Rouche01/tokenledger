@@ -8,6 +8,7 @@ import type {
   ActivityGroupBy,
   ActivityRollupRow,
 } from "@/lib/analytics/activity-rollup";
+import { formatUsageDay } from "@/lib/dates";
 import { formatUsdCompact } from "@/lib/money";
 
 import { Badge } from "@/components/ui/badge";
@@ -124,8 +125,11 @@ export function RecentActivity({
                       {row.endpointCount === 1 ? "" : "s"}
                     </Badge>
                     {row.day ? (
-                      <span className="text-sm text-muted-foreground">
-                        {row.day}
+                      <span
+                        className="text-sm text-muted-foreground"
+                        title={`Provider usage day ${row.day} (UTC)`}
+                      >
+                        {formatUsageDay(row.day)}
                       </span>
                     ) : null}
                     <Button
@@ -160,7 +164,9 @@ export function RecentActivity({
                             ? ` · ${formatTokens((c.inputTokens ?? 0) + (c.outputTokens ?? 0))} tokens`
                             : null}
                           {" · "}
-                          {c.day}
+                          <span title={`Provider usage day ${c.day} (UTC)`}>
+                            {formatUsageDay(c.day)}
+                          </span>
                         </p>
                       ))}
                     </div>
@@ -172,7 +178,8 @@ export function RecentActivity({
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        Source: management key /activity sync
+        Source: management key /activity sync · dates are provider UTC usage
+        days · Today/Yesterday follow your local calendar
       </p>
     </section>
   );
@@ -197,8 +204,11 @@ function RawTable({ rows }: { rows: ActivityRollupRow[] }) {
             const c = r.children[0]!;
             return (
               <tr key={r.key} className="border-b border-border/70">
-                <td className="px-4 py-2 font-mono text-xs tabular-nums text-muted-foreground">
-                  {c.day}
+                <td
+                  className="px-4 py-2 text-xs text-muted-foreground"
+                  title={`Provider usage day ${c.day} (UTC)`}
+                >
+                  {formatUsageDay(c.day)}
                 </td>
                 <td className="max-w-[14rem] truncate px-4 py-2 font-mono text-xs">
                   {c.model ?? "—"}
