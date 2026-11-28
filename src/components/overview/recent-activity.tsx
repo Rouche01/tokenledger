@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState, useTransition } from "react";
 
 import type {
   ActivityGroupBy,
+  ActivityRawRow,
   ActivityRollupRow,
 } from "@/lib/analytics/activity-rollup";
 import { formatUsageDay } from "@/lib/dates";
@@ -29,6 +30,45 @@ function formatTokens(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(0)}k`;
   return String(n);
+}
+
+type AttributionChip = { key: string; value: string };
+
+function attributionChips(row: Pick<
+  ActivityRawRow,
+  "project" | "source" | "agent" | "feature"
+>): AttributionChip[] {
+  const chips: AttributionChip[] = [];
+  if (row.project?.trim()) chips.push({ key: "project", value: row.project.trim() });
+  if (row.source?.trim()) chips.push({ key: "source", value: row.source.trim() });
+  if (row.agent?.trim()) chips.push({ key: "agent", value: row.agent.trim() });
+  if (row.feature?.trim()) chips.push({ key: "feature", value: row.feature.trim() });
+  return chips;
+}
+
+function AttributionChips({
+  row,
+  className,
+}: {
+  row: Pick<ActivityRawRow, "project" | "source" | "agent" | "feature">;
+  className?: string;
+}) {
+  const chips = attributionChips(row);
+  if (chips.length === 0) return null;
+  return (
+    <div className={`flex flex-wrap gap-1.5 ${className ?? ""}`}>
+      {chips.map((chip) => (
+        <Badge
+          key={`${chip.key}:${chip.value}`}
+          variant="outline"
+          className="font-normal text-muted-foreground"
+        >
+          <span className="text-muted-foreground/80">{chip.key}</span>{" "}
+          <span className="text-foreground">{chip.value}</span>
+        </Badge>
+      ))}
+    </div>
+  );
 }
 
 export function RecentActivity({
@@ -109,7 +149,9 @@ export function RecentActivity({
               Recent activity
             </h2>
             <p className="text-sm text-muted-foreground">
-              Aggregated by default · expand a row to inspect provider endpoints
+              {groupBy === "raw"
+                ? "Raw rows · provider endpoints stay granular"
+                : "Rollups merge across agents and features · attribution in detail"}
             </p>
           </div>
           <div
@@ -141,7 +183,8 @@ export function RecentActivity({
           </div>
         </div>
         <p className="text-xs text-muted-foreground sm:text-right">
-          Rollups are a view layer; raw sync rows are never merged at ingest.
+          Tags describe call-site attribution; rollup identity stays model
+          {groupBy === "model-day" ? " + day" : ""}.
         </p>
       </header>
 
@@ -218,23 +261,25 @@ export function RecentActivity({
                       </div>
                     </div>
                     {open ? (
-                      <div className="flex flex-col gap-2 rounded-md bg-muted p-3 font-mono text-xs text-muted-foreground sm:ml-4">
+                      <div className="flex flex-col gap-3 rounded-md bg-muted p-3 sm:ml-4">
                         {row.children.map((c) => (
-                          <p key={c.id} className="break-words">
-                            {c.model ?? "(rollup)"}
-                            {c.endpoint
-                              ? ` · ${c.provider} / ${c.endpoint}`
-                              : ` · ${c.provider}`}
-                            {" · "}
-                            {formatUsdCompact(c.costUsd)}
-                            {c.inputTokens != null || c.outputTokens != null
-                              ? ` · ${formatTokens((c.inputTokens ?? 0) + (c.outputTokens ?? 0))} tokens`
-                              : null}
-                            {" · "}
-                            <span title={`Provider usage day ${c.day} (UTC)`}>
-                              {formatUsageDay(c.day)}
-                            </span>
-                          </p>
+                          <div key={c.id} className="flex flex-col gap-1.5">
+                            <p className="break-words font-mono text-xs text-muted-foreground">
+                              {c.endpoint
+                                ? `${c.provider} · ${c.endpoint}`
+                                : c.provider}
+                              {" · "}
+                              {formatUsdCompact(c.costUsd)}
+                              {c.inputTokens != null || c.outputTokens != null
+                                ? ` · ${formatTokens((c.inputTokens ?? 0) + (c.outputTokens ?? 0))} tokens`
+                                : null}
+                              {" · "}
+                              <span title={`Provider usage day ${c.day} (UTC)`}>
+                                {formatUsageDay(c.day)}
+                              </span>
+                            </p>
+                            <AttributionChips row={c} />
+                          </div>
                         ))}
                       </div>
                     ) : null}
@@ -266,8 +311,8 @@ export function RecentActivity({
       </div>
 
       <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground sm:px-5">
-        Source: management key /activity sync · dates are provider UTC usage
-        days · Today/Yesterday follow your local calendar
+        Dates are provider UTC usage days · Today/Yesterday follow your local
+        calendar
       </p>
     </section>
   );
@@ -276,20 +321,21 @@ export function RecentActivity({
 function RawTable({ rows }: { rows: ActivityRollupRow[] }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-card">
-      <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
+      <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
             <th className="px-4 py-2 font-medium">Date</th>
             <th className="px-4 py-2 font-medium">Model</th>
             <th className="px-4 py-2 font-medium">Endpoint</th>
-            <th className="px-4 py-2 font-medium">Project</th>
             <th className="px-4 py-2 text-right font-medium">Tokens</th>
             <th className="px-4 py-2 text-right font-medium">Cost</th>
+            <th className="px-4 py-2 font-medium">Tags</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
             const c = r.children[0]!;
+            const chips = attributionChips(c);
             return (
               <tr key={r.key} className="border-b border-border/70">
                 <td
@@ -303,17 +349,21 @@ function RawTable({ rows }: { rows: ActivityRollupRow[] }) {
                 </td>
                 <td className="px-4 py-2 text-xs text-muted-foreground">
                   {c.endpoint
-                    ? `${c.provider} / ${c.endpoint}`
+                    ? `${c.provider} · ${c.endpoint}`
                     : c.provider}
-                </td>
-                <td className="px-4 py-2 text-muted-foreground">
-                  {c.project ?? "—"}
                 </td>
                 <td className="px-4 py-2 text-right font-mono text-xs tabular-nums text-muted-foreground">
                   {formatTokens((c.inputTokens ?? 0) + (c.outputTokens ?? 0))}
                 </td>
                 <td className="px-4 py-2 text-right font-mono text-xs tabular-nums">
                   {formatUsdCompact(c.costUsd)}
+                </td>
+                <td className="px-4 py-2">
+                  {chips.length > 0 ? (
+                    <AttributionChips row={c} />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
                 </td>
               </tr>
             );

@@ -38,36 +38,39 @@ export function ExploreFilters({
   }
 
   return (
-    <div
-      className={`flex flex-wrap items-center gap-3 ${pending ? "opacity-60" : ""}`}
-    >
-      <PeriodNav
-        monthKey={monthKey}
-        label={monthLabel}
-        isCurrent={monthIsCurrent}
-        currentMonthKey={currentMonthKey}
-      />
-      <Select
-        value={params.get("provider") ?? ""}
-        onChange={(v) => update("provider", v)}
-        options={providers}
-        allLabel="All providers"
-        className="w-40"
-      />
-      <Select
-        value={params.get("project") ?? ""}
-        onChange={(v) => update("project", v)}
-        options={projects}
-        allLabel="All projects"
-        className="w-40"
-      />
-      <Select
-        value={params.get("model") ?? ""}
-        onChange={(v) => update("model", v)}
-        options={models}
-        allLabel="All models"
-        className="w-44"
-      />
+    <div className={`flex flex-col gap-2 ${pending ? "opacity-60" : ""}`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <PeriodNav
+          monthKey={monthKey}
+          label={monthLabel}
+          isCurrent={monthIsCurrent}
+          currentMonthKey={currentMonthKey}
+        />
+        <Select
+          value={params.get("provider") ?? ""}
+          onChange={(v) => update("provider", v)}
+          options={providers}
+          allLabel="All providers"
+          className="w-40"
+        />
+        <Select
+          value={params.get("project") ?? ""}
+          onChange={(v) => update("project", v)}
+          options={projects}
+          allLabel="All projects"
+          className="w-40"
+        />
+        <Select
+          value={params.get("model") ?? ""}
+          onChange={(v) => update("model", v)}
+          options={models}
+          allLabel="All models"
+          className="w-44"
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Attribution on activity detail · filters stay lean
+      </p>
     </div>
   );
 }

@@ -24,6 +24,8 @@ export type ActivityRawRow = {
   outputTokens: number | null;
   requests: number | null;
   source: string | null;
+  agent: string | null;
+  feature: string | null;
 };
 
 export type ActivityRollupRow = {
@@ -89,6 +91,8 @@ function toRawRow(e: typeof usageEvents.$inferSelect): ActivityRawRow {
     outputTokens: e.outputTokens,
     requests: e.units != null ? Number(e.units) : null,
     source: e.tagSource,
+    agent: e.tagAgent,
+    feature: e.tagFeature,
   };
 }
 
