@@ -2,7 +2,7 @@
 
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState, useTransition } from "react";
 
 import type {
   ActivityGroupBy,
@@ -33,166 +33,239 @@ function formatTokens(n: number): string {
 
 export function RecentActivity({
   rows,
+  total,
+  limit,
+  pageSize,
   groupBy,
 }: {
   rows: ActivityRollupRow[];
+  total: number;
+  limit: number;
+  pageSize: number;
   groupBy: ActivityGroupBy;
 }) {
   const router = useRouter();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
+  const listRef = useRef<HTMLDivElement>(null);
+  const scrollTopRef = useRef(0);
+  const prevRowCount = useRef(rows.length);
   const [expanded, setExpanded] = useState<string | null>(
     rows[0] && groupBy !== "raw" ? rows[0].key : null,
   );
 
-  function setGroupBy(next: ActivityGroupBy) {
+  const shown = Math.min(rows.length, total);
+  const hasMore = shown < total;
+
+  // Keep list scroll position when Load more appends rows.
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    if (rows.length > prevRowCount.current) {
+      el.scrollTop = scrollTopRef.current;
+    } else if (rows.length < prevRowCount.current) {
+      el.scrollTop = 0;
+    }
+    prevRowCount.current = rows.length;
+  }, [rows.length]);
+
+  function pushParams(
+    mutate: (sp: URLSearchParams) => void,
+    opts?: { scroll?: boolean },
+  ) {
     const sp = new URLSearchParams(params.toString());
-    if (next === "model-day") sp.delete("groupBy");
-    else sp.set("groupBy", next);
+    mutate(sp);
+    const q = sp.toString();
     startTransition(() => {
-      router.push(`/?${sp.toString()}`);
+      router.push(q ? `/?${q}` : "/", { scroll: opts?.scroll ?? true });
     });
   }
 
-  return (
-    <section className="flex flex-col gap-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-semibold tracking-tight">
-            Recent activity
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Aggregated by default · expand a row to inspect provider endpoints
-          </p>
-        </div>
-        <div
-          className={`flex h-9 w-full items-center rounded-lg bg-muted p-1 sm:inline-flex sm:w-auto ${pending ? "opacity-60" : ""}`}
-          role="tablist"
-          aria-label="Group by"
-        >
-          {GROUP_OPTIONS.map((opt) => {
-            const active = groupBy === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                title={opt.label}
-                onClick={() => setGroupBy(opt.value)}
-                className={
-                  active
-                    ? "min-w-0 flex-1 truncate rounded-md bg-background px-2 py-1.5 text-center text-sm font-medium text-foreground shadow-xs sm:flex-none sm:px-3"
-                    : "min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-center text-sm text-muted-foreground hover:text-foreground sm:flex-none sm:px-3"
-                }
-              >
-                <span className="sm:hidden">{opt.shortLabel}</span>
-                <span className="hidden sm:inline">{opt.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <p className="text-xs text-muted-foreground sm:text-right">
-        Rollups are a view layer; raw sync rows are never merged at ingest.
-      </p>
+  function setGroupBy(next: ActivityGroupBy) {
+    pushParams((sp) => {
+      if (next === "model-day") sp.delete("groupBy");
+      else sp.set("groupBy", next);
+      // Fresh first page when switching rollup mode.
+      sp.delete("activityLimit");
+    });
+  }
 
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No usage yet — connect a provider and sync, or ingest tagged events.
-        </p>
-      ) : groupBy === "raw" ? (
-        <RawTable rows={rows} />
-      ) : (
-        <div className="flex flex-col gap-3">
-          {rows.map((row) => {
-            const open = expanded === row.key;
-            return (
-              <Card key={row.key} className="border-border p-4 shadow-xs">
-                <CardContent className="flex flex-col gap-3">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="break-words text-sm font-medium sm:truncate">
-                          {row.model}
-                        </p>
-                        <span className="shrink-0 font-mono text-sm tabular-nums sm:hidden">
-                          {formatUsdCompact(row.costUsd)}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {formatTokens(row.inputTokens + row.outputTokens)}{" "}
-                        tokens
-                        {row.requests > 0
-                          ? ` · ${row.requests} requests`
-                          : null}
-                      </p>
-                    </div>
-                    <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:items-center sm:gap-3">
-                      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                        <span className="hidden font-mono text-sm tabular-nums sm:inline">
-                          {formatUsdCompact(row.costUsd)}
-                        </span>
-                        <Badge variant="secondary">
-                          {row.endpointCount} endpoint
-                          {row.endpointCount === 1 ? "" : "s"}
-                        </Badge>
-                        {row.day ? (
-                          <span
-                            className="text-xs text-muted-foreground sm:text-sm"
-                            title={`Provider usage day ${row.day} (UTC)`}
-                          >
-                            {formatUsageDay(row.day)}
-                          </span>
-                        ) : null}
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-9 w-fit -ml-2 justify-start px-2 sm:ml-0"
-                        onClick={() =>
-                          setExpanded((cur) =>
-                            cur === row.key ? null : row.key,
-                          )
-                        }
-                      >
-                        <span>{open ? "Hide detail" : "Show detail"}</span>
-                        {open ? (
-                          <ChevronUp className="size-4 shrink-0" />
-                        ) : (
-                          <ChevronDown className="size-4 shrink-0" />
-                        )}
-                      </Button>
-                    </div>
-                  </div>
-                  {open ? (
-                    <div className="flex flex-col gap-2 rounded-md bg-muted p-3 font-mono text-xs text-muted-foreground sm:ml-4">
-                      {row.children.map((c) => (
-                        <p key={c.id} className="break-words">
-                          {c.model ?? "(rollup)"}
-                          {c.endpoint
-                            ? ` · ${c.provider} / ${c.endpoint}`
-                            : ` · ${c.provider}`}
-                          {" · "}
-                          {formatUsdCompact(c.costUsd)}
-                          {c.inputTokens != null || c.outputTokens != null
-                            ? ` · ${formatTokens((c.inputTokens ?? 0) + (c.outputTokens ?? 0))} tokens`
-                            : null}
-                          {" · "}
-                          <span title={`Provider usage day ${c.day} (UTC)`}>
-                            {formatUsageDay(c.day)}
-                          </span>
-                        </p>
-                      ))}
-                    </div>
-                  ) : null}
-                </CardContent>
-              </Card>
-            );
-          })}
+  function loadMore() {
+    if (listRef.current) scrollTopRef.current = listRef.current.scrollTop;
+    pushParams(
+      (sp) => {
+        sp.set("activityLimit", String(limit + pageSize));
+      },
+      { scroll: false },
+    );
+  }
+
+  return (
+    <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+      <header className="shrink-0 flex flex-col gap-3 border-b border-border bg-card px-4 py-4 sm:px-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-xl font-semibold tracking-tight">
+              Recent activity
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Aggregated by default · expand a row to inspect provider endpoints
+            </p>
+          </div>
+          <div
+            className={`flex h-9 w-full items-center rounded-lg bg-muted p-1 sm:inline-flex sm:w-auto ${pending ? "opacity-60" : ""}`}
+            role="tablist"
+            aria-label="Group by"
+          >
+            {GROUP_OPTIONS.map((opt) => {
+              const active = groupBy === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  title={opt.label}
+                  onClick={() => setGroupBy(opt.value)}
+                  className={
+                    active
+                      ? "min-w-0 flex-1 truncate rounded-md bg-background px-2 py-1.5 text-center text-sm font-medium text-foreground shadow-xs sm:flex-none sm:px-3"
+                      : "min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-center text-sm text-muted-foreground hover:text-foreground sm:flex-none sm:px-3"
+                  }
+                >
+                  <span className="sm:hidden">{opt.shortLabel}</span>
+                  <span className="hidden sm:inline">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      )}
-      <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground sm:text-right">
+          Rollups are a view layer; raw sync rows are never merged at ingest.
+        </p>
+      </header>
+
+      <div
+        ref={listRef}
+        className="max-h-[min(70vh,42rem)] overflow-y-auto px-4 py-4 sm:px-5"
+      >
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No usage yet — connect a provider and sync, or ingest tagged events.
+          </p>
+        ) : groupBy === "raw" ? (
+          <RawTable rows={rows} />
+        ) : (
+          <div className="flex flex-col gap-3">
+            {rows.map((row) => {
+              const open = expanded === row.key;
+              return (
+                <Card key={row.key} className="border-border p-4 shadow-xs">
+                  <CardContent className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="break-words text-sm font-medium sm:truncate">
+                            {row.model}
+                          </p>
+                          <span className="shrink-0 font-mono text-sm tabular-nums sm:hidden">
+                            {formatUsdCompact(row.costUsd)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {formatTokens(row.inputTokens + row.outputTokens)}{" "}
+                          tokens
+                          {row.requests > 0
+                            ? ` · ${row.requests} requests`
+                            : null}
+                        </p>
+                      </div>
+                      <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:items-center sm:gap-3">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                          <span className="hidden font-mono text-sm tabular-nums sm:inline">
+                            {formatUsdCompact(row.costUsd)}
+                          </span>
+                          <Badge variant="secondary">
+                            {row.endpointCount} endpoint
+                            {row.endpointCount === 1 ? "" : "s"}
+                          </Badge>
+                          {row.day ? (
+                            <span
+                              className="text-xs text-muted-foreground sm:text-sm"
+                              title={`Provider usage day ${row.day} (UTC)`}
+                            >
+                              {formatUsageDay(row.day)}
+                            </span>
+                          ) : null}
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-9 w-fit -ml-2 justify-start px-2 sm:ml-0"
+                          onClick={() =>
+                            setExpanded((cur) =>
+                              cur === row.key ? null : row.key,
+                            )
+                          }
+                        >
+                          <span>{open ? "Hide detail" : "Show detail"}</span>
+                          {open ? (
+                            <ChevronUp className="size-4 shrink-0" />
+                          ) : (
+                            <ChevronDown className="size-4 shrink-0" />
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                    {open ? (
+                      <div className="flex flex-col gap-2 rounded-md bg-muted p-3 font-mono text-xs text-muted-foreground sm:ml-4">
+                        {row.children.map((c) => (
+                          <p key={c.id} className="break-words">
+                            {c.model ?? "(rollup)"}
+                            {c.endpoint
+                              ? ` · ${c.provider} / ${c.endpoint}`
+                              : ` · ${c.provider}`}
+                            {" · "}
+                            {formatUsdCompact(c.costUsd)}
+                            {c.inputTokens != null || c.outputTokens != null
+                              ? ` · ${formatTokens((c.inputTokens ?? 0) + (c.outputTokens ?? 0))} tokens`
+                              : null}
+                            {" · "}
+                            <span title={`Provider usage day ${c.day} (UTC)`}>
+                              {formatUsageDay(c.day)}
+                            </span>
+                          </p>
+                        ))}
+                      </div>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+
+        {total > 0 ? (
+          <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-muted-foreground">
+              Showing {shown} of {total}
+            </p>
+            {hasMore ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full sm:w-auto"
+                disabled={pending}
+                onClick={loadMore}
+              >
+                {pending ? "Loading…" : "Load more"}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground sm:px-5">
         Source: management key /activity sync · dates are provider UTC usage
         days · Today/Yesterday follow your local calendar
       </p>

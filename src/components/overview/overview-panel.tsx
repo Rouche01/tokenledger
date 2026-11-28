@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import {
+  activityPageSize,
   getRecentActivity,
   type ActivityGroupBy,
 } from "@/lib/analytics/activity-rollup";
@@ -36,6 +37,15 @@ function parseGroupBy(value: string | undefined): ActivityGroupBy {
   return "model-day";
 }
 
+function parseActivityLimit(
+  value: string | undefined,
+  pageSize: number,
+): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < pageSize) return pageSize;
+  return Math.min(Math.floor(n), 500);
+}
+
 export async function OverviewPanel({
   searchParams,
 }: {
@@ -45,6 +55,7 @@ export async function OverviewPanel({
     model?: string;
     groupBy?: string;
     month?: string;
+    activityLimit?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -58,6 +69,8 @@ export async function OverviewPanel({
     to: period.to,
   };
   const groupBy = parseGroupBy(sp.groupBy);
+  const pageSize = activityPageSize(groupBy);
+  const activityLimit = parseActivityLimit(sp.activityLimit, pageSize);
 
   const [
     overview,
@@ -77,7 +90,7 @@ export async function OverviewPanel({
     getDailySpend(filters),
     getLatestBalances(),
     getFilterOptions(),
-    getRecentActivity(groupBy, 40, filters),
+    getRecentActivity(groupBy, activityLimit, filters),
     getProjectFilterAttribution(filters),
   ]);
 
@@ -305,7 +318,13 @@ export async function OverviewPanel({
           <p className="text-sm text-muted-foreground">Loading activity…</p>
         }
       >
-        <RecentActivity rows={activity} groupBy={groupBy} />
+        <RecentActivity
+          rows={activity.rows}
+          total={activity.total}
+          limit={activity.limit}
+          pageSize={activity.pageSize}
+          groupBy={groupBy}
+        />
       </Suspense>
     </div>
   );

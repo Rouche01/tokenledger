@@ -26,6 +26,7 @@ export function PeriodNav({
     const sp = new URLSearchParams(params.toString());
     if (nextKey === currentMonthKey) sp.delete("month");
     else sp.set("month", nextKey);
+    sp.delete("activityLimit");
     startTransition(() => {
       router.push(`/?${sp.toString()}`);
     });

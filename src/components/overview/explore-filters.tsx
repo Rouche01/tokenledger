@@ -30,6 +30,8 @@ export function ExploreFilters({
     const next = new URLSearchParams(params.toString());
     if (!value) next.delete(key);
     else next.set(key, value);
+    // Filters change the activity set — return to the first page.
+    next.delete("activityLimit");
     startTransition(() => {
       router.push(`/?${next.toString()}`);
     });

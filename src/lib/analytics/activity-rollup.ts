@@ -38,6 +38,22 @@ export type ActivityRollupRow = {
   children: ActivityRawRow[];
 };
 
+export type ActivityPage = {
+  rows: ActivityRollupRow[];
+  /** Total rollup (or raw) rows after filters / grouping. */
+  total: number;
+  /** How many rows are currently returned. */
+  limit: number;
+  pageSize: number;
+};
+
+/** Default page sizes for Load more. */
+export function activityPageSize(groupBy: ActivityGroupBy): number {
+  if (groupBy === "raw") return 25;
+  if (groupBy === "model") return 15;
+  return 12; // model-day
+}
+
 /** Pull endpoint / upstream from tags, else parse OpenRouter external_id. */
 export function endpointFromEvent(row: {
   externalId: string | null;
@@ -83,31 +99,43 @@ function rollupKey(groupBy: ActivityGroupBy, row: ActivityRawRow): string {
   return `raw:${row.id}`;
 }
 
+function sortRollups(rows: ActivityRollupRow[]): ActivityRollupRow[] {
+  return [...rows].sort((a, b) => {
+    const dayA = a.day ?? a.children[0]?.day ?? "";
+    const dayB = b.day ?? b.children[0]?.day ?? "";
+    if (dayA !== dayB) return dayB.localeCompare(dayA);
+    return b.costUsd - a.costUsd;
+  });
+}
+
 /**
  * Recent activity as a view-layer rollup.
  * Storage stays granular; grouping never merges at ingest/sync.
+ * `limit` is how many grouped rows to return (Load more grows this).
  */
 export async function getRecentActivity(
   groupBy: ActivityGroupBy = "model-day",
-  limit = 40,
+  limit?: number,
   filters: SpendFilters = {},
-): Promise<ActivityRollupRow[]> {
+): Promise<ActivityPage> {
   await connection();
+  const pageSize = activityPageSize(groupBy);
+  const take = Math.max(pageSize, limit ?? pageSize);
   const where = filterClauseHybridForProjectFilter(filters);
-  // Fetch a wider raw window so aggregates can collapse endpoints.
-  const fetchLimit = groupBy === "raw" ? limit : Math.max(limit * 8, 120);
+
+  // Period-scoped Overview: load matching events so totals stay accurate.
   const events = db
     .select()
     .from(usageEvents)
     .where(where)
     .orderBy(desc(usageEvents.occurredAt))
-    .limit(fetchLimit)
     .all();
 
   const raw = events.map(toRawRow);
 
   if (groupBy === "raw") {
-    return raw.slice(0, limit).map((row) => ({
+    const total = raw.length;
+    const rows = raw.slice(0, take).map((row) => ({
       key: rollupKey("raw", row),
       model: row.model ?? "(rollup)",
       day: row.day,
@@ -118,6 +146,7 @@ export async function getRecentActivity(
       requests: row.requests ?? 0,
       children: [row],
     }));
+    return { rows, total, limit: take, pageSize };
   }
 
   const map = new Map<string, ActivityRollupRow>();
@@ -150,12 +179,11 @@ export async function getRecentActivity(
       labeled.length > 0 ? new Set(labeled).size : existing.children.length;
   }
 
-  return [...map.values()]
-    .sort((a, b) => {
-      const dayA = a.day ?? a.children[0]?.day ?? "";
-      const dayB = b.day ?? b.children[0]?.day ?? "";
-      if (dayA !== dayB) return dayB.localeCompare(dayA);
-      return b.costUsd - a.costUsd;
-    })
-    .slice(0, limit);
+  const all = sortRollups([...map.values()]);
+  return {
+    rows: all.slice(0, take),
+    total: all.length,
+    limit: take,
+    pageSize,
+  };
 }

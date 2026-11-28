@@ -11,6 +11,7 @@ export default function Home({
     model?: string;
     groupBy?: string;
     month?: string;
+    activityLimit?: string;
   }>;
 }) {
   return (
