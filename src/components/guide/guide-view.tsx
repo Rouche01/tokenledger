@@ -281,6 +281,54 @@ export function GuideView() {
               rather than adding a package — coding agents can copy this shape
               in a few lines.
             </p>
+
+            <h3 className="mt-6 text-sm font-semibold tracking-tight">
+              For coding agents (MCP)
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Optional in-repo MCP (stdio) teaches the contract, scaffolds a
+              soft-enable helper, and smoke-tests ingest. Humans can ignore
+              this and use curl above. Keep Tokenledger running (
+              <span className="font-mono text-xs">npm run dev</span>) so{" "}
+              <span className="font-mono text-xs">verify_ingest</span> can
+              reach the API.
+            </p>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">
+              Add to Cursor MCP settings (
+              <span className="font-mono text-xs">mcp.json</span>). Set{" "}
+              <span className="font-mono text-xs">cwd</span> to this repo
+              checkout;{" "}
+              <span className="font-mono text-xs">npm run mcp</span> loads{" "}
+              <span className="font-mono text-xs">.env</span> for the secret:
+            </p>
+            <CodeBlock>
+              {`{
+  "mcpServers": {
+    "tokenledger-ingest": {
+      "command": "npm",
+      "args": ["run", "mcp"],
+      "cwd": "/absolute/path/to/tokenledger",
+      "env": {
+        "TOKENLEDGER_URL": "http://127.0.0.1:3000",
+        "TOKENLEDGER_INGEST_SECRET": "same-as-tokenledger-.env"
+      }
+    }
+  }
+}`}
+            </CodeBlock>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">
+              Tools:{" "}
+              <span className="font-mono text-xs">ingest_contract</span>,{" "}
+              <span className="font-mono text-xs">scaffold_ingest_helper</span>,{" "}
+              <span className="font-mono text-xs">verify_ingest</span>. Smoke
+              events use{" "}
+              <span className="font-mono text-xs">source: smoke</span> and stay
+              hidden on Overview. HTTP MCP transport is reserved for later (
+              <span className="font-mono text-xs">
+                TOKENLEDGER_MCP_TRANSPORT=http
+              </span>
+              ).
+            </p>
           </section>
 
           <section

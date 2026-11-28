@@ -91,7 +91,7 @@ FAL_KEY=... npm run sync:fal -- --from-env --key-label stylens
 
 ## Tagged ingest (CLI + API)
 
-Canonical field list / soft-enable rules (shared with Guide + future MCP): `src/lib/ingest/contract.ts` (`getIngestContract()`, `formatIngestContractMarkdown()`).
+Canonical field list / soft-enable rules (shared with Guide + MCP): `src/lib/ingest/contract.ts` (`getIngestContract()`, `formatIngestContractMarkdown()`).
 
 For agents/scripts when provider sync has no tags (Ollama, local tools, custom wrappers):
 
@@ -173,6 +173,35 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \
 
 Same auth as `/api/ingest` (`TOKENLEDGER_INGEST_SECRET` via Bearer or `x-tokenledger-ingest-secret`).
 
+### Ingest setup MCP (coding agents)
+
+Optional stdio MCP in this repo — not a runtime package for your apps. Tools: `ingest_contract`, `scaffold_ingest_helper`, `verify_ingest` (smoke POSTs; hidden from dashboards).
+
+```bash
+# requires Tokenledger running for verify_ingest
+npm run mcp
+```
+
+Cursor `mcp.json` (set `cwd` to this checkout):
+
+```json
+{
+  "mcpServers": {
+    "tokenledger-ingest": {
+      "command": "npm",
+      "args": ["run", "mcp"],
+      "cwd": "/absolute/path/to/tokenledger",
+      "env": {
+        "TOKENLEDGER_URL": "http://127.0.0.1:3000",
+        "TOKENLEDGER_INGEST_SECRET": "same-as-tokenledger-.env"
+      }
+    }
+  }
+}
+```
+
+`npm run mcp` already loads `.env`; the `env` block can override. Guide → Sync & ingest has the same recipe. HTTP transport (`TOKENLEDGER_MCP_TRANSPORT=http`) is stubbed for later hosted use.
+
 ## Scripts
 
 | Script | Purpose |
@@ -187,6 +216,7 @@ Same auth as `/api/ingest` (`TOKENLEDGER_INGEST_SECRET` via Bearer or `x-tokenle
 | `npm run sync:gemini` | Verify Gemini key (no usage pull) |
 | `npm run sync:fal` | Sync Fal billing events + credits |
 | `npm run ingest` | Log a tagged usage event to SQLite |
+| `npm run mcp` | Ingest setup MCP (stdio; Cursor `mcp.json`) |
 | `npm run alerts:check` | Evaluate budgets / low balance / spikes |
 | `npm run alerts:test-telegram` | Send a sample Telegram message via Notifier |
 | `… -- --from-env` | One-shot seed key from env then sync |
