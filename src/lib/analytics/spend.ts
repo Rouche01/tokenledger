@@ -265,7 +265,7 @@ export async function getSpendByModel(filters: SpendFilters = {}) {
     .where(where)
     .groupBy(usageEvents.model)
     .orderBy(desc(sql`sum(${usageEvents.costUsd})`))
-    .limit(20)
+    .limit(100)
     .all()
     .map((r) => ({
       model: r.model ?? "(rollup)",

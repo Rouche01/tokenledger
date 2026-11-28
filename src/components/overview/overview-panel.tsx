@@ -23,10 +23,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 
 import { DailyChart } from "./daily-chart";
+import { ExploreBreakdown } from "./explore-breakdown";
 import { ExploreFilters } from "./explore-filters";
 import { RecentActivity } from "./recent-activity";
 import { RelativeSync } from "./relative-sync";
-import { SpendBar } from "./spend-bar";
 
 /** Max connection rows on Overview before "+N more". */
 const OVERVIEW_CONNECTIONS_CAP = 3;
@@ -106,10 +106,6 @@ export async function OverviewPanel({
     0,
     connected.length - OVERVIEW_CONNECTIONS_CAP,
   );
-
-  const maxProvider = Math.max(...byProvider.map((r) => r.total), 0);
-  const maxProject = Math.max(...byProject.map((r) => r.total), 0);
-  const maxModel = Math.max(...byModel.map((r) => r.total), 0);
 
   return (
     <div className="flex flex-col gap-8">
@@ -270,58 +266,37 @@ export async function OverviewPanel({
           </p>
         ) : null}
         <div className="grid gap-6 md:grid-cols-3">
-          <Card className="border-border p-5 shadow-xs">
-            <h3 className="text-base font-semibold">By provider</h3>
-            <div className="mt-5 flex flex-col gap-4">
-              {byProvider.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No data</p>
-              ) : (
-                byProvider.map((r) => (
-                  <SpendBar
-                    key={r.provider}
-                    label={r.provider}
-                    value={r.total}
-                    max={maxProvider}
-                  />
-                ))
-              )}
-            </div>
-          </Card>
-          <Card className="border-border p-5 shadow-xs">
-            <h3 className="text-base font-semibold">By project</h3>
-            <div className="mt-5 flex flex-col gap-4">
-              {byProject.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No data</p>
-              ) : (
-                byProject.map((r) => (
-                  <SpendBar
-                    key={r.project}
-                    label={r.project}
-                    value={r.total}
-                    max={maxProject}
-                  />
-                ))
-              )}
-            </div>
-          </Card>
-          <Card className="border-border p-5 shadow-xs">
-            <h3 className="text-base font-semibold">By model</h3>
-            <div className="mt-5 flex flex-col gap-4">
-              {byModel.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No data</p>
-              ) : (
-                byModel.map((r) => (
-                  <SpendBar
-                    key={r.model}
-                    label={r.model}
-                    value={r.total}
-                    max={maxModel}
-                    badge="provider_sync"
-                  />
-                ))
-              )}
-            </div>
-          </Card>
+          <ExploreBreakdown
+            title="By provider"
+            periodLabel={period.label}
+            entityNoun="providers"
+            rows={byProvider.map((r) => ({
+              key: r.provider,
+              label: r.provider,
+              value: r.total,
+            }))}
+          />
+          <ExploreBreakdown
+            title="By project"
+            periodLabel={period.label}
+            entityNoun="projects"
+            rows={byProject.map((r) => ({
+              key: r.project,
+              label: r.project,
+              value: r.total,
+            }))}
+          />
+          <ExploreBreakdown
+            title="By model"
+            periodLabel={period.label}
+            entityNoun="models"
+            rows={byModel.map((r) => ({
+              key: r.model,
+              label: r.model,
+              value: r.total,
+            }))}
+            badge="provider_sync"
+          />
         </div>
       </section>
 
