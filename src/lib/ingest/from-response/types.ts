@@ -11,7 +11,7 @@ export type CallSiteMeta = {
   feature?: string;
   team?: string;
   customer?: string;
-  /** Defaults to "middleware" for these helpers. */
+  /** Defaults to "middleware". Use "smoke" for fixtures (hidden from dashboards). */
   source?: string;
   /** Override provider slug when the response does not imply it. */
   provider?: string;

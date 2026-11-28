@@ -118,6 +118,8 @@ Two read paths on purpose — do **not** expect them to match dollar-for-dollar 
 
 `source=provider_sync` marks bill-sync rows. CLI / agent ingest uses `cli`, `agent`, etc. After a project has ingest rows, its project total ignores sync so connection-tagged duplicates do not inflate the figure. Multi-key `defaultTags.project` still feeds sync fallback when that project has no ingest yet.
 
+**Smoke / fixtures:** set `source: "smoke"` (CLI: `--smoke`). Dashboards, hybrid ingest detection, and budget sums **hide** these by default. Legacy rows whose `agent` contains `smoke` are also hidden. Do not use bare `middleware` for fake curls.
+
 ### Response → ingest helpers
 
 Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput`. This is **not** a universal webhook — `adapter` must be `openai` | `openrouter` | `anthropic`.
@@ -145,6 +147,20 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \
     "keyLabel":"stylens",
     "agent":"style-analysis",
     "response":{"id":"gen-…","model":"anthropic/claude-sonnet-4","usage":{"prompt_tokens":100,"completion_tokens":40,"cost":0.002}}
+  }'
+```
+
+Fixture / API smoke (hidden from UI):
+
+```bash
+curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \
+  -H 'content-type: application/json' \
+  -d '{
+    "adapter":"openrouter",
+    "project":"stylens",
+    "source":"smoke",
+    "agent":"from-response-smoke",
+    "response":{"id":"gen-smoke","model":"anthropic/claude-sonnet-4","usage":{"prompt_tokens":11,"completion_tokens":7,"cost":0.001}}
   }'
 ```
 

@@ -1,9 +1,15 @@
-import { eq, isNull, ne, or, type SQL } from "drizzle-orm";
+import { and, eq, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 
 import { usageEvents } from "@/db/schema";
 
 /** Bill-sync rows from provider adapters. Everything else is treated as ingest. */
 export const PROVIDER_SYNC_SOURCE = "provider_sync";
+
+/**
+ * Test / fixture rows. Use this on smoke curls and CLI `--smoke`.
+ * Analytics hide these by default so hybrid ingest detection stays honest.
+ */
+export const SMOKE_SOURCE = "smoke";
 
 /**
  * Hybrid project view mode for a single scope.
@@ -29,6 +35,24 @@ export function ingestSourceClause(): SQL {
 
 export function syncSourceClause(): SQL {
   return eq(usageEvents.tagSource, PROVIDER_SYNC_SOURCE);
+}
+
+/**
+ * Hide fixture traffic from dashboards / hybrid / budgets.
+ * Matches `source=smoke` and legacy agents with "smoke" in the name
+ * (e.g. from-response-smoke, smoke-test).
+ */
+export function excludeSmokeClause(): SQL {
+  return and(
+    or(
+      isNull(usageEvents.tagSource),
+      ne(usageEvents.tagSource, SMOKE_SOURCE),
+    ),
+    or(
+      isNull(usageEvents.tagAgent),
+      sql`lower(${usageEvents.tagAgent}) not like '%smoke%'`,
+    ),
+  )!;
 }
 
 export function attributionModeFromHasIngest(

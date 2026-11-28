@@ -49,7 +49,8 @@ Options:
   --units <n>
   --unit-type <${UNIT_TYPES.join("|")}>
   --project <jobsync|stylens|relay-os|voltmem|…>
-  --source <cli|agent|…>    (default: cli)
+  --source <cli|agent|smoke|…>  (default: cli; use smoke for fixtures)
+  --smoke                   shorthand for --source smoke (hidden from dashboards)
   --agent <name>
   --feature <name>
   --team <name>
@@ -85,7 +86,7 @@ async function main() {
     externalId: arg("--external-id") ?? null,
     keyLabel: arg("--key-label") ?? null,
     project: arg("--project") ?? null,
-    source: arg("--source") ?? "cli",
+    source: flag("--smoke") ? "smoke" : (arg("--source") ?? "cli"),
     agent: arg("--agent") ?? null,
     feature: arg("--feature") ?? null,
     team: arg("--team") ?? null,

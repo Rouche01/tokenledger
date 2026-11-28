@@ -6,6 +6,7 @@ import { balances, providers, usageEvents } from "@/db/schema";
 
 import {
   attributionModeFromHasIngest,
+  excludeSmokeClause,
   ingestSourceClause,
   projectKey,
   syncSourceClause,
@@ -41,13 +42,13 @@ function daysAgoUtc(days: number, d = new Date()): Date {
 
 /** Base filters without hybrid source selection (money-health queries use this). */
 function filterClause(filters: SpendFilters = {}): SQL | undefined {
-  const parts: SQL[] = [];
+  const parts: SQL[] = [excludeSmokeClause()];
   if (filters.provider) parts.push(eq(usageEvents.provider, filters.provider));
   if (filters.project) parts.push(eq(usageEvents.tagProject, filters.project));
   if (filters.model) parts.push(eq(usageEvents.model, filters.model));
   if (filters.from) parts.push(gte(usageEvents.occurredAt, filters.from));
   if (filters.to) parts.push(lte(usageEvents.occurredAt, filters.to));
-  return parts.length ? and(...parts) : undefined;
+  return and(...parts);
 }
 
 function hasIngestInScope(filters: SpendFilters): boolean {

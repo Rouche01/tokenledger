@@ -7,6 +7,7 @@ import {
   type BudgetPeriod,
   type BudgetScope,
 } from "@/db/schema";
+import { excludeSmokeClause } from "@/lib/analytics/attribution";
 
 export function periodStart(period: BudgetPeriod, now = new Date()): Date {
   if (period === "daily") {
@@ -60,7 +61,7 @@ export function sumSpendUsd(input: {
   scope?: BudgetScope;
   scopeValue?: string | null;
 }): number {
-  const parts = [gte(usageEvents.occurredAt, input.from)];
+  const parts = [excludeSmokeClause(), gte(usageEvents.occurredAt, input.from)];
   if (input.to) parts.push(lt(usageEvents.occurredAt, input.to));
   const scope = scopeFilters(
     input.scope ?? "global",
