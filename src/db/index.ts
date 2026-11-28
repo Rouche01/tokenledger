@@ -12,12 +12,28 @@ function resolveDbPath() {
   return path.join(/*turbopackIgnore: true*/ process.cwd(), configured);
 }
 
+type SqliteGlobal = {
+  sqlite?: Database.Database;
+  db?: ReturnType<typeof drizzle<typeof schema>>;
+};
+
+/** Survive Turbopack/HMR so we do not open multiple writers on one SQLite file. */
+const globalForDb = globalThis as typeof globalThis & {
+  __tokenledgerDb?: SqliteGlobal;
+};
+const cache = (globalForDb.__tokenledgerDb ??= {});
+
 const dbPath = resolveDbPath();
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
-const sqlite = new Database(dbPath);
-sqlite.pragma("journal_mode = WAL");
-sqlite.pragma("foreign_keys = ON");
+if (!cache.sqlite) {
+  const sqlite = new Database(dbPath);
+  sqlite.pragma("journal_mode = WAL");
+  sqlite.pragma("foreign_keys = ON");
+  sqlite.pragma("busy_timeout = 5000");
+  cache.sqlite = sqlite;
+  cache.db = drizzle(sqlite, { schema });
+}
 
-export const db = drizzle(sqlite, { schema });
+export const db = cache.db!;
 export type Db = typeof db;

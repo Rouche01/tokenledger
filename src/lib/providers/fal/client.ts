@@ -69,13 +69,15 @@ export async function fetchFalCredits(apiKey: string): Promise<number | null> {
 
 /**
  * Paginate billing events for the last ~N days.
- * Needs a key with billing:usage:read (BILLING / READONLY preset).
+ * Needs a key with billing:usage:read (BILLING / FULL preset).
+ * Fal query params are `start` / `end` (end exclusive) — not from/to.
  */
 export async function fetchFalBillingEvents(opts: {
   apiKey: string;
   /** ISO date YYYY-MM-DD or full ISO8601 */
-  from: string;
-  to?: string;
+  start: string;
+  /** Exclusive end (YYYY-MM-DD or ISO8601). */
+  end?: string;
   limitPerPage?: number;
   maxPages?: number;
 }): Promise<FalBillingEvent[]> {
@@ -89,8 +91,8 @@ export async function fetchFalBillingEvents(opts: {
       "/models/billing-events",
       opts.apiKey,
       {
-        from: opts.from,
-        to: opts.to,
+        start: opts.start,
+        end: opts.end,
         cursor,
         limit,
       },

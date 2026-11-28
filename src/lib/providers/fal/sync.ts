@@ -83,12 +83,20 @@ export async function syncFalProvider(
   });
 
   try {
-    const from = new Date();
-    from.setUTCDate(from.getUTCDate() - 90);
-    const fromIso = from.toISOString().slice(0, 10);
+    // Fal caps range at 90 days; `end` is exclusive so (today-89) → tomorrow = 90d.
+    const start = new Date();
+    start.setUTCHours(0, 0, 0, 0);
+    start.setUTCDate(start.getUTCDate() - 89);
+    const end = new Date();
+    end.setUTCHours(0, 0, 0, 0);
+    end.setUTCDate(end.getUTCDate() + 1);
 
     const [events, balanceUsd] = await Promise.all([
-      fetchFalBillingEvents({ apiKey, from: fromIso }),
+      fetchFalBillingEvents({
+        apiKey,
+        start: start.toISOString().slice(0, 10),
+        end: end.toISOString().slice(0, 10),
+      }),
       fetchFalCredits(apiKey).catch(() => null),
     ]);
 
