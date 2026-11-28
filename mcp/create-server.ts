@@ -3,10 +3,11 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { INGEST_ENV } from "../src/lib/ingest/contract";
 
 import { loadMcpIngestConfig, type McpIngestConfig } from "./config";
+import { registerIngestContractTool } from "./tools/ingest-contract";
 
 /**
  * Build the Tokenledger ingest MCP server.
- * Tools (`ingest_contract`, `scaffold_ingest_helper`, `verify_ingest`) register here as they land.
+ * Remaining tools: scaffold_ingest_helper, verify_ingest.
  */
 export function createTokenledgerIngestServer(
   config: McpIngestConfig = loadMcpIngestConfig(),
@@ -25,10 +26,12 @@ export function createTokenledgerIngestServer(
         "Help wire tagged ingest into apps against a running Tokenledger instance.",
         `Target: ${config.baseUrl} (${secretNote}).`,
         "Do not add a runtime Tokenledger npm package — soft-enable fetch helpers only.",
-        "Tools: ingest_contract, scaffold_ingest_helper, verify_ingest (landing next).",
+        "Start with ingest_contract; then scaffold_ingest_helper / verify_ingest when available.",
       ].join(" "),
     },
   );
+
+  registerIngestContractTool(server, config);
 
   return server;
 }
