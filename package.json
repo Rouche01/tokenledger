@@ -21,9 +21,11 @@
     "alerts:check": "tsx --env-file=.env cli/check-alerts.ts",
     "alerts:test-telegram": "tsx --env-file=.env cli/test-telegram.ts",
     "alerts:telegram-chat-id": "tsx --env-file=.env cli/telegram-chat-id.ts",
-    "ingest": "tsx --env-file=.env cli/ingest.ts"
+    "ingest": "tsx --env-file=.env cli/ingest.ts",
+    "mcp": "tsx --env-file=.env mcp/server.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
     "better-sqlite3": "^12.11.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
