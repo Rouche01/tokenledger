@@ -1,6 +1,8 @@
 # Tokenledger
 
-Personal-first multi-provider AI spend tracker. Local SQLite, tagged usage, budgets, and wallet alerts — built to dogfood against OpenRouter, OpenAI, Anthropic, Gemini, then Fal / Replicate for Stylens-style image spend.
+Local-first multi-provider AI spend tracker. Connect OpenRouter, OpenAI, Anthropic, Fal, and Gemini; sync usage into SQLite; tag project spend; set budgets and wallet alerts.
+
+Runs on your machine. API keys stay encrypted at rest. After setup, open **Guide** in the app (`/guide`) for key types, sync, prepaid balances, and reading Overview.
 
 ## Setup
 
@@ -16,7 +18,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) → **Connect** a provider → **Sync**.
 
 ## Provider keys
 
@@ -24,10 +26,13 @@ Keys are stored **encrypted in SQLite** (dashboard / API). Only `TOKENLEDGER_MAS
 
 | Provider | Key type | Sync |
 |----------|----------|------|
-| **OpenRouter** | Normal or management key | `/key` + optional `/activity` + `/credits` |
-| **OpenAI** | **Admin** API key (`api.usage.read`) | `GET /v1/organization/costs` (last ~30d, by line item) |
-| **Anthropic** | **Admin** API key (`sk-ant-admin…`) | `GET /v1/organizations/cost_report` |
-| **Gemini** | AI Studio / Gemini API key | Verifies key only — **no usage API**; spend via tagged ingest or Cloud Billing later |
+| **OpenRouter** | Normal or management key | Usage + credits; management key unlocks per-model `/activity` |
+| **OpenAI** | **Admin** API key (`sk-admin…`, `api.usage.read`) | Org costs (recent window, by line item) |
+| **Anthropic** | **Admin** API key (`sk-ant-admin…`) | Cost report; no public remaining-balance API |
+| **Fal** | Key with **BILLING** preset (`billing:usage:read`) | Billing events + prepaid wallet |
+| **Gemini** | AI Studio / Gemini API key | Verifies key only — **no usage API**; spend via tagged ingest |
+
+**Prepaid wallets:** OpenRouter and Fal balances come from sync. For Anthropic and OpenAI, use **Set balance** / **Record top-up** on Connections (seed minus spend).
 
 ### Multi-key connections
 
@@ -219,13 +224,17 @@ curl -s -X POST http://127.0.0.1:3000/api/cron/sync \
 
 ## Status
 
-- Scaffold + Node 26 lock
-- Schema migrated (tags + `unit_type`)
-- OpenRouter / OpenAI / Anthropic / Gemini / Fal connect + sync
+Shippable for local personal / small-team use:
+
+- OpenRouter / OpenAI / Anthropic / Fal / Gemini connect + sync
+- Overview: month navigator, prepaid wallets, Explore (top 5 + more), Recent activity with Load more
+- Manual prepaid ledger for Anthropic / OpenAI
 - Budgets + pluggable alerts (Telegram / webhook)
-- Tagged ingest API + CLI (`project` presets for jobsync / stylens / relay-os / voltmem)
-- Dashboard on `/` (spend, connections, budgets & alerts)
-- Hybrid attribution: By project prefers ingest, else sync; MTD/burn stay all-sources
-- Recent activity rollups: Group by Model | Model+day | Raw (endpoint) with expand
-- Fal: billing-events sync with stylens feature tags (grounding / segment / matte / packshot / tryon)
-- Next: Replicate / Jina / DeepSeek, or README polish
+- Tagged ingest API + CLI; hybrid attribution (By project prefers ingest, else sync)
+- In-app Guide at `/guide`
+
+Possible next: Replicate / DeepSeek, hosted deploy notes.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

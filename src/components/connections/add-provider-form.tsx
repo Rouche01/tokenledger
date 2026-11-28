@@ -172,7 +172,13 @@ export function AddProviderForm({
             <Badge variant="outline">Local-first</Badge>
           </div>
           <CardDescription>
-            Save an encrypted key locally, then run Sync to pull usage.
+            Save an encrypted key locally, then run Sync to pull usage.{" "}
+            <Link
+              href={`/guide#connect-providers`}
+              className="text-primary hover:underline"
+            >
+              Need a key?
+            </Link>
           </CardDescription>
           <div className="flex items-start gap-2 text-xs text-muted-foreground">
             <LockKeyhole className="mt-0.5 size-3.5 shrink-0" />
