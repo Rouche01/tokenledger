@@ -63,7 +63,7 @@ export async function syncOpenAIProvider(
   });
 
   try {
-    const startTime = startOfUtcDaySeconds(30);
+    const startTime = startOfUtcDaySeconds(90);
     const buckets = await fetchAllOrganizationCosts({ apiKey, startTime });
 
     let costRows = 0;

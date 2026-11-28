@@ -3,14 +3,24 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 
+import { PeriodNav } from "./period-nav";
+
 export function ExploreFilters({
   providers,
   projects,
   models,
+  monthKey,
+  monthLabel,
+  monthIsCurrent,
+  currentMonthKey,
 }: {
   providers: string[];
   projects: string[];
   models: string[];
+  monthKey: string;
+  monthLabel: string;
+  monthIsCurrent: boolean;
+  currentMonthKey: string;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -29,6 +39,12 @@ export function ExploreFilters({
     <div
       className={`flex flex-wrap items-center gap-3 ${pending ? "opacity-60" : ""}`}
     >
+      <PeriodNav
+        monthKey={monthKey}
+        label={monthLabel}
+        isCurrent={monthIsCurrent}
+        currentMonthKey={currentMonthKey}
+      />
       <Select
         value={params.get("provider") ?? ""}
         onChange={(v) => update("provider", v)}

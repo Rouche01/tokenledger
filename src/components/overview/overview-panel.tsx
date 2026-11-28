@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Wallet } from "lucide-react";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import {
@@ -16,6 +17,7 @@ import {
   getSpendByProject,
   getSpendByProvider,
 } from "@/lib/analytics/spend";
+import { parseMonthParam } from "@/lib/dates";
 import { formatUsd, formatUsdCompact } from "@/lib/money";
 
 import { Badge } from "@/components/ui/badge";
@@ -40,13 +42,18 @@ export async function OverviewPanel({
     project?: string;
     model?: string;
     groupBy?: string;
+    month?: string;
   }>;
 }) {
   const sp = await searchParams;
+  await connection();
+  const period = parseMonthParam(sp.month);
   const filters = {
     provider: sp.provider || undefined,
     project: sp.project || undefined,
     model: sp.model || undefined,
+    from: period.from,
+    to: period.to,
   };
   const groupBy = parseGroupBy(sp.groupBy);
 
@@ -65,7 +72,7 @@ export async function OverviewPanel({
     getSpendByProvider(filters),
     getSpendByProject(filters),
     getSpendByModel(filters),
-    getDailySpend(filters, 30),
+    getDailySpend(filters),
     getLatestBalances(),
     getFilterOptions(),
     getRecentActivity(groupBy, 40, filters),
@@ -137,7 +144,7 @@ export async function OverviewPanel({
 
       <section className="grid grid-cols-1 gap-6 md:grid-cols-[1.7fr_1fr]">
         <Card className="border-border p-6 shadow-xs">
-          <DailyChart series={daily} />
+          <DailyChart series={daily} title={`${period.label} spend`} />
         </Card>
         <Card className="border-border p-6 shadow-xs">
           <div className="flex items-center justify-between gap-2">
@@ -197,7 +204,13 @@ export async function OverviewPanel({
 
       <section className="flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-xl font-semibold tracking-tight">Explore</h2>
+          <div className="flex flex-col gap-1">
+            <h2 className="text-xl font-semibold tracking-tight">Explore</h2>
+            <p className="text-sm text-muted-foreground">
+              {period.label}
+              {!period.isCurrent ? " · UTC month" : null}
+            </p>
+          </div>
           <Suspense
             fallback={
               <p className="text-sm text-muted-foreground">Loading filters…</p>
@@ -207,9 +220,19 @@ export async function OverviewPanel({
               providers={options.providers}
               projects={options.projects}
               models={options.models}
+              monthKey={period.key}
+              monthLabel={period.label}
+              monthIsCurrent={period.isCurrent}
+              currentMonthKey={period.currentKey}
             />
           </Suspense>
         </div>
+        {!period.isCurrent ? (
+          <p className="text-xs text-muted-foreground">
+            Past months only show spend that was synced or ingested for that
+            range.
+          </p>
+        ) : null}
         {projectFilterAttribution ? (
           <p className="text-xs text-muted-foreground">
             Project filter ·{" "}

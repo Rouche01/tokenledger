@@ -84,7 +84,7 @@ export async function syncFalProvider(
 
   try {
     const from = new Date();
-    from.setUTCDate(from.getUTCDate() - 30);
+    from.setUTCDate(from.getUTCDate() - 90);
     const fromIso = from.toISOString().slice(0, 10);
 
     const [events, balanceUsd] = await Promise.all([

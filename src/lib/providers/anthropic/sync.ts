@@ -91,7 +91,7 @@ export async function syncAnthropicProvider(
     ending.setUTCHours(0, 0, 0, 0);
     ending.setUTCDate(ending.getUTCDate() + 1);
     const starting = new Date(ending);
-    starting.setUTCDate(starting.getUTCDate() - 31);
+    starting.setUTCDate(starting.getUTCDate() - 91);
 
     const buckets = await fetchAllCostReport({
       apiKey,

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
 import { connection } from "next/server";
 
 import { db } from "@/db";
@@ -47,7 +47,8 @@ function filterClause(filters: SpendFilters = {}): SQL | undefined {
   if (filters.project) parts.push(eq(usageEvents.tagProject, filters.project));
   if (filters.model) parts.push(eq(usageEvents.model, filters.model));
   if (filters.from) parts.push(gte(usageEvents.occurredAt, filters.from));
-  if (filters.to) parts.push(lte(usageEvents.occurredAt, filters.to));
+  // Half-open [from, to) when `to` is set (UTC month navigator).
+  if (filters.to) parts.push(lt(usageEvents.occurredAt, filters.to));
   return and(...parts);
 }
 
@@ -274,6 +275,40 @@ export async function getSpendByModel(filters: SpendFilters = {}) {
 
 export async function getDailySpend(filters: SpendFilters = {}, days = 30) {
   await connection();
+
+  // Explicit [from, to) range (month navigator) fills every UTC day in range.
+  if (filters.from && filters.to) {
+    const from = filters.from;
+    const to = filters.to;
+    const where = filterClauseHybridForProjectFilter({ ...filters, from, to });
+    const rows = db
+      .select({
+        day: sql<string>`strftime('%Y-%m-%d', ${usageEvents.occurredAt} / 1000, 'unixepoch')`,
+        total: sql<number>`coalesce(sum(${usageEvents.costUsd}), 0)`,
+      })
+      .from(usageEvents)
+      .where(where)
+      .groupBy(
+        sql`strftime('%Y-%m-%d', ${usageEvents.occurredAt} / 1000, 'unixepoch')`,
+      )
+      .orderBy(
+        sql`strftime('%Y-%m-%d', ${usageEvents.occurredAt} / 1000, 'unixepoch')`,
+      )
+      .all();
+
+    const map = new Map(rows.map((r) => [r.day, Number(r.total)]));
+    const series: { day: string; total: number }[] = [];
+    for (
+      let t = from.getTime();
+      t < to.getTime();
+      t += 24 * 60 * 60 * 1000
+    ) {
+      const key = new Date(t).toISOString().slice(0, 10);
+      series.push({ day: key, total: map.get(key) ?? 0 });
+    }
+    return series;
+  }
+
   const from = filters.from ?? daysAgoUtc(days - 1);
   const where = filterClauseHybridForProjectFilter({ ...filters, from });
   const rows = db

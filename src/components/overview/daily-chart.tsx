@@ -13,7 +13,13 @@ import { formatUsd } from "@/lib/money";
 
 type Point = { day: string; total: number };
 
-export function DailyChart({ series }: { series: Point[] }) {
+export function DailyChart({
+  series,
+  title = "Month spend",
+}: {
+  series: Point[];
+  title?: string;
+}) {
   const total = series.reduce((sum, p) => sum + p.total, 0);
   const data = series.map((p) => ({
     date: formatDayLabel(p.day),
@@ -24,7 +30,7 @@ export function DailyChart({ series }: { series: Point[] }) {
     <div className="flex flex-col gap-1">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h3 className="text-lg font-semibold tracking-tight">30-day spend</h3>
+          <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
           <p className="text-sm text-muted-foreground">Daily provider spend</p>
         </div>
         <span className="font-mono text-sm font-medium tabular-nums text-primary">

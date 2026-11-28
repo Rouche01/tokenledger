@@ -10,6 +10,7 @@ export default function Home({
     project?: string;
     model?: string;
     groupBy?: string;
+    month?: string;
   }>;
 }) {
   return (
