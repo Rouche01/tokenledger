@@ -295,9 +295,9 @@ export function GuideView() {
             </p>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
               Add to Cursor MCP settings (
-              <span className="font-mono text-xs">mcp.json</span>). Set{" "}
-              <span className="font-mono text-xs">cwd</span> to this repo
-              checkout — no{" "}
+              <span className="font-mono text-xs">mcp.json</span>). Use{" "}
+              <span className="font-mono text-xs">npm --prefix</span> pointing
+              at this checkout — no{" "}
               <span className="font-mono text-xs">env</span> block. Put{" "}
               <span className="font-mono text-xs">{INGEST_ENV.url}</span> +{" "}
               <span className="font-mono text-xs">{INGEST_ENV.secret}</span>{" "}
@@ -310,8 +310,12 @@ export function GuideView() {
   "mcpServers": {
     "tokenledger-ingest": {
       "command": "npm",
-      "args": ["run", "mcp"],
-      "cwd": "/absolute/path/to/tokenledger"
+      "args": [
+        "run",
+        "mcp",
+        "--prefix",
+        "/absolute/path/to/tokenledger"
+      ]
     }
   }
 }`}

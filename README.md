@@ -184,15 +184,19 @@ Soft-enable env (`TOKENLEDGER_URL`, `TOKENLEDGER_INGEST_SECRET`) belongs on the 
 npm run mcp
 ```
 
-Cursor `mcp.json` (set `cwd` to this checkout; no `env` block):
+Cursor `mcp.json` (no `env` block). Prefer `--prefix` so the script resolves even if Cursor ignores `cwd`:
 
 ```json
 {
   "mcpServers": {
     "tokenledger-ingest": {
       "command": "npm",
-      "args": ["run", "mcp"],
-      "cwd": "/absolute/path/to/tokenledger"
+      "args": [
+        "run",
+        "mcp",
+        "--prefix",
+        "/absolute/path/to/tokenledger"
+      ]
     }
   }
 }
