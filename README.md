@@ -175,14 +175,16 @@ Same auth as `/api/ingest` (`TOKENLEDGER_INGEST_SECRET` via Bearer or `x-tokenle
 
 ### Ingest setup MCP (coding agents)
 
-Optional stdio MCP in this repo — not a runtime package for your apps. Tools: `ingest_contract`, `scaffold_ingest_helper`, `verify_ingest` (smoke POSTs; hidden from dashboards).
+Optional **in-repo stdio** MCP — not a runtime package for your apps. Tools: `ingest_contract`, `scaffold_ingest_helper`, `verify_ingest` (smoke POSTs; hidden from dashboards).
+
+Soft-enable env (`TOKENLEDGER_URL`, `TOKENLEDGER_INGEST_SECRET`) belongs on the **consuming app**, not in `mcp.json`. For smoke verify, pass `projectDir` to that app root so the MCP loads `.env` / `.env.local`. Defaults: `http://127.0.0.1:3000`, no secret (open local ingest).
 
 ```bash
 # requires Tokenledger running for verify_ingest
 npm run mcp
 ```
 
-Cursor `mcp.json` (set `cwd` to this checkout):
+Cursor `mcp.json` (set `cwd` to this checkout; no `env` block):
 
 ```json
 {
@@ -190,17 +192,13 @@ Cursor `mcp.json` (set `cwd` to this checkout):
     "tokenledger-ingest": {
       "command": "npm",
       "args": ["run", "mcp"],
-      "cwd": "/absolute/path/to/tokenledger",
-      "env": {
-        "TOKENLEDGER_URL": "http://127.0.0.1:3000",
-        "TOKENLEDGER_INGEST_SECRET": "same-as-tokenledger-.env"
-      }
+      "cwd": "/absolute/path/to/tokenledger"
     }
   }
 }
 ```
 
-`npm run mcp` already loads `.env`; the `env` block can override. Guide → Sync & ingest has the same recipe. HTTP transport (`TOKENLEDGER_MCP_TRANSPORT=http`) is stubbed for later hosted use.
+Guide → Sync & ingest has the same recipe. npm publish / HTTP MCP (`TOKENLEDGER_MCP_TRANSPORT=http`) are deferred until a shared hosted Tokenledger.
 
 ## Scripts
 

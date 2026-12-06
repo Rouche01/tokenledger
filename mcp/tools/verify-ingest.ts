@@ -1,9 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
-import { INGEST_ENDPOINTS } from "../../src/lib/ingest/contract";
+import { INGEST_ENDPOINTS, INGEST_ENV } from "../../src/lib/ingest/contract";
 
-import { authHeaders, type McpIngestConfig } from "../config";
+import {
+  authHeaders,
+  resolveMcpIngestConfig,
+  type McpIngestConfig,
+} from "../config";
 
 const inputSchema = z.object({
   project: z
@@ -20,6 +24,29 @@ const inputSchema = z.object({
     .enum(["from-response", "event", "both"])
     .default("both")
     .describe("Which ingest endpoint(s) to smoke-test"),
+  projectDir: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Consuming app root — load TOKENLEDGER_URL + TOKENLEDGER_INGEST_SECRET from .env then .env.local (preferred over MCP process env)",
+    ),
+  envFile: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Explicit path to an env file (merged after projectDir)"),
+  baseUrl: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Override Tokenledger base URL (wins over env files)"),
+  ingestSecret: z
+    .string()
+    .optional()
+    .describe(
+      "Override ingest secret (wins over env files). Empty string = no auth header",
+    ),
 });
 
 type ProbeResult = {
@@ -65,17 +92,34 @@ function smokeId(prefix: string): string {
 
 export function registerVerifyIngestTool(
   server: McpServer,
-  config: McpIngestConfig,
+  _defaultConfig: McpIngestConfig,
 ): void {
   server.registerTool(
     "verify_ingest",
     {
       title: "Verify ingest",
-      description:
-        "POST smoke event(s) to a running Tokenledger (source=smoke, hidden from dashboards). Checks reachability and auth for /api/ingest/from-response and/or /api/ingest.",
+      description: [
+        "POST smoke event(s) to a running Tokenledger (source=smoke, hidden from dashboards).",
+        "Prefer projectDir set to the consuming app workspace so URL/secret come from that project's .env — not mcp.json.",
+        "Defaults to http://127.0.0.1:3000 with no secret when unset.",
+      ].join(" "),
       inputSchema,
     },
-    async ({ project, keyLabel, probe }) => {
+    async ({
+      project,
+      keyLabel,
+      probe,
+      projectDir,
+      envFile,
+      baseUrl,
+      ingestSecret,
+    }) => {
+      const { config, meta } = resolveMcpIngestConfig({
+        projectDir,
+        envFile,
+        baseUrl,
+        ingestSecret,
+      });
       const label = (keyLabel?.trim() || project).trim();
       const results: ProbeResult[] = [];
 
@@ -127,7 +171,8 @@ export function registerVerifyIngestTool(
         `# verify_ingest → ${config.baseUrl}`,
         "",
         `- Project: \`${project}\` · keyLabel: \`${label}\``,
-        `- Ingest secret on MCP: ${config.ingestSecret ? "set" : "unset"}`,
+        `- Config: ${meta.source}`,
+        `- Ingest secret: ${config.ingestSecret ? "set" : "unset"}`,
         "",
         ...results.flatMap((r) => [
           `## ${r.path}`,
@@ -146,8 +191,8 @@ export function registerVerifyIngestTool(
             : [
                 "- Could not reach Tokenledger. Check:",
                 `  1. App is running at ${config.baseUrl} (\`npm run dev\`)`,
-                "  2. TOKENLEDGER_INGEST_SECRET matches (401 → secret mismatch)",
-                "  3. TOKENLEDGER_URL on this MCP process points at that instance",
+                `  2. ${INGEST_ENV.secret} matches on the consuming app / Tokenledger server (401 → mismatch)`,
+                `  3. Pass projectDir to the consuming app (loads ${INGEST_ENV.url} + ${INGEST_ENV.secret} from .env), or use defaults for open local ingest`,
               ].join("\n"),
       ].filter(Boolean);
 

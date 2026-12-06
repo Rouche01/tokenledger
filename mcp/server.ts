@@ -1,16 +1,13 @@
 /**
- * Tokenledger ingest setup MCP.
+ * Tokenledger ingest setup MCP (in-repo stdio).
  *
- * Stdio (default — Cursor spawns this process):
  *   npm run mcp
  *
- * HTTP (later — same tool factory, different transport):
- *   TOKENLEDGER_MCP_TRANSPORT=http npm run mcp
- *   → see startHttp() once implemented
+ * Cursor mcp.json — bare config (no env block). Secrets live on the consuming
+ * app; verify_ingest takes projectDir to load that app's .env.
  *
- * Cursor mcp.json env (stdio):
- *   TOKENLEDGER_URL=http://127.0.0.1:3000
- *   TOKENLEDGER_INGEST_SECRET=…   (optional if server allows open ingest)
+ * HTTP (later — shared factory, different transport):
+ *   TOKENLEDGER_MCP_TRANSPORT=http npm run mcp
  */
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 

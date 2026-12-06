@@ -297,9 +297,13 @@ export function GuideView() {
               Add to Cursor MCP settings (
               <span className="font-mono text-xs">mcp.json</span>). Set{" "}
               <span className="font-mono text-xs">cwd</span> to this repo
-              checkout;{" "}
-              <span className="font-mono text-xs">npm run mcp</span> loads{" "}
-              <span className="font-mono text-xs">.env</span> for the secret:
+              checkout — no{" "}
+              <span className="font-mono text-xs">env</span> block. Put{" "}
+              <span className="font-mono text-xs">{INGEST_ENV.url}</span> +{" "}
+              <span className="font-mono text-xs">{INGEST_ENV.secret}</span>{" "}
+              on the consuming app; pass that app’s root as{" "}
+              <span className="font-mono text-xs">projectDir</span> to{" "}
+              <span className="font-mono text-xs">verify_ingest</span>.
             </p>
             <CodeBlock>
               {`{
@@ -307,11 +311,7 @@ export function GuideView() {
     "tokenledger-ingest": {
       "command": "npm",
       "args": ["run", "mcp"],
-      "cwd": "/absolute/path/to/tokenledger",
-      "env": {
-        "TOKENLEDGER_URL": "http://127.0.0.1:3000",
-        "TOKENLEDGER_INGEST_SECRET": "same-as-tokenledger-.env"
-      }
+      "cwd": "/absolute/path/to/tokenledger"
     }
   }
 }`}
@@ -323,11 +323,9 @@ export function GuideView() {
               <span className="font-mono text-xs">verify_ingest</span>. Smoke
               events use{" "}
               <span className="font-mono text-xs">source: smoke</span> and stay
-              hidden on Overview. HTTP MCP transport is reserved for later (
-              <span className="font-mono text-xs">
-                TOKENLEDGER_MCP_TRANSPORT=http
-              </span>
-              ).
+              hidden on Overview. Defaults to{" "}
+              <span className="font-mono text-xs">{INGEST_ENV.defaultUrl}</span>{" "}
+              with no secret when unset. npm publish / HTTP MCP are deferred.
             </p>
           </section>
 
