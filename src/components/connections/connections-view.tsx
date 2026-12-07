@@ -23,6 +23,7 @@ const CATALOG = [
   { slug: "anthropic", title: "Anthropic", hint: "Admin key · cost report." },
   { slug: "gemini", title: "Gemini", hint: "Key verify only · spend via ingest for now." },
   { slug: "fal", title: "Fal", hint: "Billing events · stylens vision (grounding / segment / matte / packshot / tryon)." },
+  { slug: "replicate", title: "Replicate", hint: "Key verify only · spend via tagged ingest (image/embed)." },
 ] as const;
 
 const PLACEHOLDERS: Record<string, string> = {
@@ -31,6 +32,7 @@ const PLACEHOLDERS: Record<string, string> = {
   anthropic: "sk-ant-admin01-…",
   gemini: "AIza…",
   fal: "fal key (billing:usage:read)",
+  replicate: "r8_…",
 };
 
 export async function ConnectionsView() {
@@ -133,7 +135,7 @@ function EmptyConnections() {
           ["Anthropic", "Admin key · cost report"],
           ["Gemini", "Key verify only · spend via ingest for now"],
           ["Fal", "Billing events · stylens vision"],
-          ["Replicate", "Coming in v1.1"],
+          ["Replicate", "Key verify only · spend via tagged ingest"],
         ].map(([name, desc]) => (
           <div
             key={name}
@@ -145,7 +147,7 @@ function EmptyConnections() {
         ))}
       </div>
       <p className="border-t border-border pt-4 text-sm text-muted-foreground">
-        v1: OpenRouter, OpenAI, Anthropic, Gemini, Fal · Replicate / Jina later.
+        v1: OpenRouter, OpenAI, Anthropic, Gemini, Fal, Replicate · Jina / DeepSeek later.
       </p>
     </section>
   );
@@ -162,7 +164,7 @@ function ProviderCard({
   hint: string;
   keys: Conn[];
 }) {
-  const warn = slug === "gemini";
+  const warn = slug === "gemini" || slug === "replicate";
   return (
     <Card className="overflow-hidden p-0 shadow-xs">
       <CardHeader className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6">

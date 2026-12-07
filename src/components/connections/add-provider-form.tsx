@@ -68,9 +68,18 @@ const PROVIDERS = [
     tip: "Use a key with BILLING or READONLY preset (billing:usage:read). Endpoint IDs map to stylens features when known.",
     defaultProject: "stylens",
   },
+  {
+    slug: "replicate",
+    title: "Replicate",
+    blurb: "Key verify only · spend via ingest for now",
+    formTitle: "Connect Replicate",
+    placeholder: "r8_…",
+    tip: "API token from replicate.com/account/api-tokens. Sync verifies the key; there is no public bill API — log predictions with tagged ingest (unitType image|embed).",
+    defaultProject: "stylens",
+  },
 ] as const;
 
-const COMING = ["Replicate", "DeepSeek", "Jina"] as const;
+const COMING = ["DeepSeek", "Jina"] as const;
 
 export function AddProviderForm({
   initialProvider = "openrouter",

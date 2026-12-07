@@ -5,6 +5,7 @@ import { syncAllFalProviders } from "@/lib/providers/fal/sync";
 import { syncAllGeminiProviders } from "@/lib/providers/gemini/sync";
 import { syncAllOpenAIProviders } from "@/lib/providers/openai/sync";
 import { syncAllOpenRouterProviders } from "@/lib/providers/openrouter/sync";
+import { syncAllReplicateProviders } from "@/lib/providers/replicate/sync";
 
 /** POST /api/sync/all — dashboard Sync button (local-first, no cron secret). */
 export async function POST() {
@@ -16,6 +17,7 @@ export async function POST() {
     ["openai", syncAllOpenAIProviders],
     ["anthropic", syncAllAnthropicProviders],
     ["gemini", syncAllGeminiProviders],
+    ["replicate", syncAllReplicateProviders],
     ["fal", syncAllFalProviders],
   ] as const) {
     try {

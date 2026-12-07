@@ -17,6 +17,7 @@
     "sync:openai": "tsx --env-file=.env cli/sync-openai.ts",
     "sync:anthropic": "tsx --env-file=.env cli/sync-anthropic.ts",
     "sync:gemini": "tsx --env-file=.env cli/sync-gemini.ts",
+    "sync:replicate": "tsx --env-file=.env cli/sync-replicate.ts",
     "sync:fal": "tsx --env-file=.env cli/sync-fal.ts",
     "alerts:check": "tsx --env-file=.env cli/check-alerts.ts",
     "alerts:test-telegram": "tsx --env-file=.env cli/test-telegram.ts",

@@ -73,6 +73,28 @@ const PROVIDERS = [
       "Key verification only for now; spend can arrive through tagged ingest.",
     gotcha: "No usage API sync yet.",
   },
+  {
+    name: "Replicate",
+    where: (
+      <>
+        Create a token at{" "}
+        <a
+          href="https://replicate.com/account/api-tokens"
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary hover:underline"
+        >
+          replicate.com/account/api-tokens
+        </a>{" "}
+        (starts with{" "}
+        <span className="font-mono text-xs">r8_</span>).
+      </>
+    ),
+    syncs:
+      "Key verification only; credit balance is not on the API token. Log predictions with tagged ingest (unitType image or embed).",
+    gotcha:
+      "No public bill sync yet — use POST /api/ingest for project attribution.",
+  },
 ] as const;
 
 function Callout({ children }: { children: ReactNode }) {
