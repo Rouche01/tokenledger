@@ -10,7 +10,7 @@ import {
   RESPONSE_KINDS,
 } from "@/lib/ingest/from-response/dispatch";
 
-export const INGEST_CONTRACT_VERSION = 2 as const;
+export const INGEST_CONTRACT_VERSION = 3 as const;
 
 export const INGEST_ENV = {
   url: "TOKENLEDGER_URL",
@@ -37,7 +37,7 @@ export const INGEST_ENDPOINTS = {
     method: "POST",
     path: "/api/ingest/from-response",
     summary:
-      "LLM calls. Send adapter + raw provider JSON (+ optional kind, default chat); Tokenledger extracts model, tokens, and cost. Prefer responses with a stable id. Media kinds (images/embeddings) are reserved — use hand-built /api/ingest until parsers ship.",
+      "LLM / media calls. Send adapter + raw (or assembled) provider JSON (+ optional kind, default chat). kind=images works with adapter=openai (Images API data[]). Embeddings still use hand-built /api/ingest. Prefer responses with a stable id when available.",
   },
 } as const;
 
@@ -182,7 +182,7 @@ export function formatIngestContractMarkdown(
 
 ## from-response kinds
 
-\`${kinds}\` (default \`${contract.defaultResponseKind}\`). Only \`${contract.defaultResponseKind}\` is implemented today; for images/embeds use hand-built \`POST /api/ingest\` with \`unitType: image|embed\`.
+\`${kinds}\` (default \`${contract.defaultResponseKind}\`). \`chat\` for all adapters; \`images\` for \`adapter: openai\` (Images API). \`embeddings\` still needs hand-built \`POST /api/ingest\` with \`unitType: embed\`.
 
 ## unitType values
 
@@ -221,6 +221,26 @@ export function curlFromResponseExample(
     "feature":"tryon",
     "source":"middleware",
     "response":{"id":"msg_…","model":"claude-sonnet-4","usage":{"input_tokens":100,"output_tokens":40}}
+  }'`;
+}
+
+/** OpenAI Images via from-response (kind=images). Attach model when the API omits it. */
+export function curlFromResponseImagesExample(
+  baseUrl: string = INGEST_ENV.defaultUrl,
+): string {
+  const { path } = INGEST_ENDPOINTS.fromResponse;
+  return `curl -s -X POST ${baseUrl}${path} \\
+  -H 'content-type: application/json' \\
+  -H "authorization: Bearer $${INGEST_ENV.secret}" \\
+  -d '{
+    "adapter":"openai",
+    "kind":"images",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"avatar-twin",
+    "feature":"avatar",
+    "source":"middleware",
+    "response":{"created":1700000000,"model":"gpt-image-1","data":[{"b64_json":"…"}],"usage":{"input_tokens":20,"output_tokens":80,"total_tokens":100}}
   }'`;
 }
 

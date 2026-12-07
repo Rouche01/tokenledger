@@ -5,6 +5,7 @@ import {
   curlEmbedEventExample,
   curlEventExample,
   curlFromResponseExample,
+  curlFromResponseImagesExample,
   curlImageEventExample,
   curlJinaEmbedEventExample,
   INGEST_AUTH,
@@ -327,12 +328,22 @@ export function GuideView() {
             </p>
             <CodeBlock>{curlFromResponseExample()}</CodeBlock>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              OpenAI Images (from-response,{" "}
+              <span className="font-mono text-xs">kind: images</span>). Attach{" "}
+              <span className="font-mono text-xs">model</span> when the API omits
+              it; you may strip large{" "}
+              <span className="font-mono text-xs">b64_json</span> and keep{" "}
+              <span className="font-mono text-xs">data: [{}]</span> for unit
+              count.
+            </p>
+            <CodeBlock>{curlFromResponseImagesExample()}</CodeBlock>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
               Fal / hosted image (explicit event):
             </p>
             <CodeBlock>{curlEventExample()}</CodeBlock>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              OpenAI Images hand-built (until{" "}
-              <span className="font-mono text-xs">kind: images</span> ships):
+              OpenAI Images hand-built (still valid; same{" "}
+              <span className="font-mono text-xs">provider: openai</span>):
             </p>
             <CodeBlock>{curlImageEventExample()}</CodeBlock>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">

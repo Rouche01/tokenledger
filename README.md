@@ -133,7 +133,7 @@ Two read paths on purpose — do **not** expect them to match dollar-for-dollar 
 
 ### Response → ingest helpers
 
-Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput`. This is **not** a universal webhook — `adapter` must be `openai` | `openrouter` | `anthropic`. Optional `kind` defaults to `chat` (token usage). Reserved: `images` | `embeddings` — until those parsers ship, POST a hand-built event to `/api/ingest` instead.
+Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput`. This is **not** a universal webhook — `adapter` must be `openai` | `openrouter` | `anthropic`. Optional `kind` defaults to `chat` (token usage). `kind: "images"` works with `adapter: "openai"` (Images API `data[]`). `embeddings` still uses hand-built `/api/ingest`.
 
 **In-process** (same Node app / sidecar that can import Tokenledger):
 
@@ -179,12 +179,36 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \
 
 Same auth as `/api/ingest` (`TOKENLEDGER_INGEST_SECRET` via Bearer or `x-tokenledger-ingest-secret`).
 
-### Hand-built image / embed events
+### OpenAI Images via from-response
 
-Non-token APIs (OpenAI Images, Replicate/Jina embeds, Fal, …) use `POST /api/ingest` with an explicit `unitType`. Same vendor `provider` slug as Connections — do not invent `openai-images`.
+After `/v1/images/generations` (or edits/variations) succeeds, POST the JSON (or a thin assembled subset) with `kind: "images"`. Include `model` when the vendor body omits it. Large `b64_json` payloads can be stripped — `data` length still sets `units`.
 
 ```bash
-# OpenAI Images (avatar edits, generations, …)
+curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \
+  -H 'content-type: application/json' \
+  -d '{
+    "adapter":"openai",
+    "kind":"images",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"avatar-twin",
+    "feature":"avatar",
+    "source":"middleware",
+    "response":{
+      "created":1700000000,
+      "model":"gpt-image-1",
+      "data":[{"b64_json":"…"}],
+      "usage":{"input_tokens":20,"output_tokens":80,"total_tokens":100}
+    }
+  }'
+```
+
+### Hand-built image / embed events
+
+Non-token APIs (Replicate/Jina embeds, Fal, or OpenAI Images without from-response) use `POST /api/ingest` with an explicit `unitType`. Same vendor `provider` slug as Connections — do not invent `openai-images`.
+
+```bash
+# OpenAI Images (hand-built; also valid)
 curl -s -X POST http://127.0.0.1:3000/api/ingest \
   -H 'content-type: application/json' \
   -d '{

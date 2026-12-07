@@ -5,6 +5,7 @@
  */
 import {
   fromAnthropicResponse,
+  fromOpenAIImagesResponse,
   fromOpenAIResponse,
   fromOpenRouterResponse,
   fromProviderResponse,
@@ -61,6 +62,31 @@ const viaDispatchChat = fromProviderResponse(
   "chat",
 );
 
+const imagesDalle = fromOpenAIImagesResponse(
+  {
+    created: 1_700_000_000,
+    model: "dall-e-3",
+    data: [{ url: "https://example.com/a.png" }, { url: "https://example.com/b.png" }],
+  },
+  { ...meta, project: "stylens", keyLabel: "stylens", agent: "avatar-twin" },
+);
+
+const imagesGpt = fromProviderResponse(
+  "openai",
+  {
+    created: 1_700_000_001,
+    model: "gpt-image-1",
+    data: [{ b64_json: "aaa" }],
+    usage: {
+      input_tokens: 20,
+      output_tokens: 80,
+      total_tokens: 100,
+    },
+  },
+  { ...meta, project: "stylens", keyLabel: "stylens", feature: "avatar" },
+  "images",
+);
+
 let failed = false;
 try {
   fromOpenAIResponse({ id: "x", model: "gpt-4o" }, meta);
@@ -69,11 +95,30 @@ try {
   // expected — no usage
 }
 
-let rejectedMediaKind = false;
+let rejectedEmptyImages = false;
 try {
-  fromProviderResponse("openai", chatPayload, meta, "images");
+  fromOpenAIImagesResponse({ model: "dall-e-3", data: [] }, meta);
 } catch {
-  rejectedMediaKind = true;
+  rejectedEmptyImages = true;
+}
+
+let rejectedImagesOnOpenRouter = false;
+try {
+  fromProviderResponse(
+    "openrouter",
+    { data: [{ url: "https://example.com/x.png" }], model: "dall-e-3" },
+    meta,
+    "images",
+  );
+} catch {
+  rejectedImagesOnOpenRouter = true;
+}
+
+let rejectedEmbeddingsKind = false;
+try {
+  fromProviderResponse("openai", chatPayload, meta, "embeddings");
+} catch {
+  rejectedEmbeddingsKind = true;
 }
 
 console.log(
@@ -84,8 +129,12 @@ console.log(
       anthropic,
       viaDispatch,
       viaDispatchChat,
+      imagesDalle,
+      imagesGpt,
       rejectsEmptyUsage: !failed,
-      rejectsUnimplementedKind: rejectedMediaKind,
+      rejectsEmptyImages: rejectedEmptyImages,
+      rejectsImagesOnOpenRouter: rejectedImagesOnOpenRouter,
+      rejectsEmbeddingsKind: rejectedEmbeddingsKind,
     },
     null,
     2,
@@ -97,7 +146,27 @@ if (failed) {
   process.exit(1);
 }
 
-if (!rejectedMediaKind) {
-  console.error("expected kind=images to throw until media parsers ship");
+if (!rejectedEmptyImages) {
+  console.error("expected empty images data[] to throw");
+  process.exit(1);
+}
+
+if (!rejectedImagesOnOpenRouter) {
+  console.error("expected kind=images on openrouter to throw");
+  process.exit(1);
+}
+
+if (!rejectedEmbeddingsKind) {
+  console.error("expected kind=embeddings to throw until parsers ship");
+  process.exit(1);
+}
+
+if (imagesDalle.unitType !== "image" || imagesDalle.units !== 2) {
+  console.error("expected dalle images → unitType image units=2");
+  process.exit(1);
+}
+
+if (imagesGpt.unitType !== "image" || imagesGpt.units !== 1) {
+  console.error("expected gpt-image → unitType image units=1");
   process.exit(1);
 }

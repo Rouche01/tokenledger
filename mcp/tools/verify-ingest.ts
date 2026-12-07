@@ -143,6 +143,29 @@ export function registerVerifyIngestTool(
             },
           }),
         );
+        const imageId = smokeId("img-smoke");
+        results.push(
+          await postJson(config, INGEST_ENDPOINTS.fromResponse.path, {
+            adapter: "openai",
+            kind: "images",
+            project,
+            keyLabel: label,
+            source: "smoke",
+            agent: "mcp-verify-ingest",
+            feature: "verify",
+            response: {
+              id: imageId,
+              created: Math.floor(Date.now() / 1000),
+              model: "gpt-image-1",
+              data: [{ b64_json: "smoke" }],
+              usage: {
+                input_tokens: 3,
+                output_tokens: 5,
+                total_tokens: 8,
+              },
+            },
+          }),
+        );
       }
 
       if (probe === "event" || probe === "both") {

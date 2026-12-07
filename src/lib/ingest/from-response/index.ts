@@ -1,5 +1,6 @@
 export type { CallSiteMeta, NormalizedIngest } from "./types";
 export { fromOpenAIResponse } from "./openai";
+export { fromOpenAIImagesResponse } from "./openai-images";
 export { fromOpenRouterResponse } from "./openrouter";
 export { fromAnthropicResponse } from "./anthropic";
 export {
