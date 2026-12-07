@@ -257,3 +257,5 @@ export type NewBudget = typeof budgets.$inferInsert;
 export type AlertRule = typeof alertRules.$inferSelect;
 export type NewAlertRule = typeof alertRules.$inferInsert;
 export type AlertDelivery = typeof alertDeliveries.$inferSelect;
+
+export * from "./auth-schema";

@@ -46,6 +46,10 @@ function formatLastSync(atIso: string | null): {
 /** Flowstep shared header — brand + nav · sync · Sync · Connect */
 export function AppHeader() {
   const pathname = usePathname();
+  const isAuthRoute =
+    pathname === "/login" ||
+    pathname === "/invite" ||
+    pathname.startsWith("/invite/");
   const onGuide = pathname === "/guide" || pathname.startsWith("/guide/");
   const onOverview = pathname === "/";
   const onConnections =
@@ -56,10 +60,12 @@ export function AppHeader() {
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (isAuthRoute) return;
     let cancelled = false;
     async function load() {
       try {
         const res = await fetch("/api/meta/last-sync");
+        if (!res.ok) return;
         const body = await res.json();
         if (!cancelled) setLastSyncAt(body.lastSyncAt ?? null);
       } catch {
@@ -72,7 +78,7 @@ export function AppHeader() {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, []);
+  }, [isAuthRoute]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -106,6 +112,10 @@ export function AppHeader() {
       .then((r) => r.json())
       .then((b) => setLastSyncAt(b.lastSyncAt ?? null))
       .catch(() => undefined);
+  }
+
+  if (isAuthRoute) {
+    return null;
   }
 
   return (

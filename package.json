@@ -14,6 +14,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:repair": "tsx --env-file=.env cli/repair-db.ts",
+    "auth:bootstrap-owner": "tsx --env-file=.env cli/bootstrap-owner.ts",
     "sync:openrouter": "tsx --env-file=.env cli/sync-openrouter.ts",
     "sync:openai": "tsx --env-file=.env cli/sync-openai.ts",
     "sync:anthropic": "tsx --env-file=.env cli/sync-anthropic.ts",
@@ -34,6 +35,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
+    "better-auth": "^1.7.30",
     "better-sqlite3": "^12.11.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
