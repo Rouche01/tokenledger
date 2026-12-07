@@ -130,17 +130,27 @@ export function ingestEvent(input: IngestEventInput): IngestEventResult {
   const inputTokens = input.inputTokens ?? null;
   const outputTokens = input.outputTokens ?? null;
 
-  let costUsd = input.costUsd;
-  if (costUsd == null || Number.isNaN(Number(costUsd))) {
-    costUsd = estimateCostUsd({ model, inputTokens, outputTokens });
-  } else {
-    costUsd = Number(costUsd);
-  }
-
   const unitType: UnitType =
     input.unitType && (UNIT_TYPES as readonly string[]).includes(input.unitType)
       ? input.unitType
       : "tokens";
+  const units = input.units ?? null;
+
+  let costUsd = input.costUsd;
+  if (costUsd == null || Number.isNaN(Number(costUsd))) {
+    // Prefer provider-reported cost. Else estimate from public rates; else 0
+    // (unknown — not “free”). See contract pricing note.
+    costUsd =
+      estimateCostUsd({
+        model,
+        inputTokens,
+        outputTokens,
+        unitType,
+        units,
+      }) ?? 0;
+  } else {
+    costUsd = Number(costUsd);
+  }
 
   const occurredAt = parseOccurredAt(input.occurredAt);
   const externalId = ensureExternalId(provider, input.externalId, {
@@ -162,7 +172,7 @@ export function ingestEvent(input: IngestEventInput): IngestEventResult {
     inputTokens,
     outputTokens,
     unitType,
-    units: input.units ?? null,
+    units,
     externalId,
     tags,
   });

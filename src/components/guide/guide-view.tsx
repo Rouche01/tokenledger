@@ -14,6 +14,7 @@ import {
   INGEST_ENDPOINTS,
   INGEST_ENV,
   INGEST_HYBRID_ATTRIBUTION,
+  INGEST_PRICING_RULE,
   INGEST_RESPONSE_ADAPTERS,
   INGEST_RESPONSE_KINDS,
   INGEST_SOFT_ENABLE,
@@ -341,6 +342,7 @@ export function GuideView() {
               hides fixtures from dashboards.
             </p>
             <Callout>{INGEST_HYBRID_ATTRIBUTION}</Callout>
+            <Callout>{INGEST_PRICING_RULE}</Callout>
 
             <h3 className="mt-6 text-sm font-semibold tracking-tight">
               Copy-paste

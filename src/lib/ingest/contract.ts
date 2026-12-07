@@ -10,7 +10,7 @@ import {
   RESPONSE_KINDS,
 } from "@/lib/ingest/from-response/dispatch";
 
-export const INGEST_CONTRACT_VERSION = 5 as const;
+export const INGEST_CONTRACT_VERSION = 6 as const;
 
 export const INGEST_ENV = {
   url: "TOKENLEDGER_URL",
@@ -99,6 +99,15 @@ export const INGEST_SOFT_ENABLE = {
 export const INGEST_HYBRID_ATTRIBUTION =
   "After a project has any ingest rows, Explore project totals use ingest only for that project — not ingest + sync — so connection-tagged sync does not double-count.";
 
+/**
+ * When costUsd is omitted on ingest: estimate from known public rates
+ * (chat/embed token tables, image flat or image-token rates); if no rate fits,
+ * persist 0 (unknown — not free). Always prefer an explicit costUsd from the
+ * provider or caller when available.
+ */
+export const INGEST_PRICING_RULE =
+  "Omit costUsd → Tokenledger estimates from public list rates when model + tokens/units are known; otherwise stores 0 (unknown). Prefer provider-reported costUsd whenever available. Estimates are dogfood-grade, not invoices.";
+
 export const INGEST_NON_GOALS = [
   "Runtime npm/pypi client SDK (apps use fetch + soft-enable helper)",
   "Universal webhook that accepts arbitrary provider JSON without an explicit adapter",
@@ -118,6 +127,7 @@ export type IngestContract = {
   projectPresets: string[];
   softEnable: typeof INGEST_SOFT_ENABLE;
   hybridAttribution: typeof INGEST_HYBRID_ATTRIBUTION;
+  pricing: typeof INGEST_PRICING_RULE;
   nonGoals: typeof INGEST_NON_GOALS;
 };
 
@@ -138,6 +148,7 @@ export function getIngestContract(): IngestContract {
     ),
     softEnable: INGEST_SOFT_ENABLE,
     hybridAttribution: INGEST_HYBRID_ATTRIBUTION,
+    pricing: INGEST_PRICING_RULE,
     nonGoals: INGEST_NON_GOALS,
   };
 }
@@ -199,6 +210,10 @@ ${tags}
 ## Hybrid attribution
 
 ${contract.hybridAttribution}
+
+## Pricing (omit costUsd)
+
+${contract.pricing}
 
 ## Non-goals
 

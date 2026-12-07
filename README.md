@@ -118,7 +118,7 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest \
   -d '{"events":[{"provider":"fal","model":"fal-ai/…","project":"stylens","feature":"segment","unitType":"image","units":1,"costUsd":0.02}]}'
 ```
 
-Project presets: `jobsync`, `stylens`, `relay-os`, `voltmem`. If a matching provider connection exists, its `defaultTags` merge in. Omit `costUsd` to estimate from tokens (rough). Optional `TOKENLEDGER_INGEST_SECRET` gates the HTTP API.
+Project presets: `jobsync`, `stylens`, `relay-os`, `voltmem`. If a matching provider connection exists, its `defaultTags` merge in. Omit `costUsd` to estimate from public list rates when model + tokens/units are known (chat, common embeds, DALL·E / gpt-image); otherwise stores `0` (unknown — not free). Prefer an explicit `costUsd` whenever the provider reports one. Optional `TOKENLEDGER_INGEST_SECRET` gates the HTTP API.
 
 ## Hybrid attribution (money health vs project)
 
@@ -379,7 +379,7 @@ Shippable for local personal / small-team use:
 - Tagged ingest API + CLI; hybrid attribution (By project prefers ingest, else sync)
 - In-app Guide at `/guide`
 
-Possible next: pricing polish for embed/image estimates, hosted deploy notes.
+Possible next: hosted deploy notes.
 
 **Bill-sync reality:** Replicate / Jina / Gemini still have no public usage-cost API on API keys (verify-only). DeepSeek syncs prepaid USD balance only. Fal is the dual-path slug that reconciles billing → tagged ingest after sync.
 
