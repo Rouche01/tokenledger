@@ -5,6 +5,7 @@ import {
   curlEmbedEventExample,
   curlEventExample,
   curlFromResponseExample,
+  curlFromResponseEmbeddingsExample,
   curlFromResponseImagesExample,
   curlImageEventExample,
   curlJinaEmbedEventExample,
@@ -337,6 +338,14 @@ export function GuideView() {
               count.
             </p>
             <CodeBlock>{curlFromResponseImagesExample()}</CodeBlock>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              OpenAI Embeddings (from-response,{" "}
+              <span className="font-mono text-xs">kind: embeddings</span>).
+              Strip vectors if you want — keep{" "}
+              <span className="font-mono text-xs">data</span> length +{" "}
+              <span className="font-mono text-xs">usage</span>.
+            </p>
+            <CodeBlock>{curlFromResponseEmbeddingsExample()}</CodeBlock>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
               Fal / hosted image (explicit event):
             </p>

@@ -133,7 +133,7 @@ Two read paths on purpose — do **not** expect them to match dollar-for-dollar 
 
 ### Response → ingest helpers
 
-Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput`. This is **not** a universal webhook — `adapter` must be `openai` | `openrouter` | `anthropic`. Optional `kind` defaults to `chat` (token usage). `kind: "images"` works with `adapter: "openai"` (Images API `data[]`). `embeddings` still uses hand-built `/api/ingest`.
+Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput`. This is **not** a universal webhook — `adapter` must be `openai` | `openrouter` | `anthropic`. Optional `kind` defaults to `chat` (token usage). `kind: "images"` and `kind: "embeddings"` work with `adapter: "openai"`. Replicate/Jina embeds still use hand-built `/api/ingest`.
 
 **In-process** (same Node app / sidecar that can import Tokenledger):
 
@@ -203,9 +203,33 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \
   }'
 ```
 
+### OpenAI Embeddings via from-response
+
+After `/v1/embeddings` succeeds, POST the JSON (or a thin assembled subset without vectors) with `kind: "embeddings"`.
+
+```bash
+curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \
+  -H 'content-type: application/json' \
+  -d '{
+    "adapter":"openai",
+    "kind":"embeddings",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"closet-embed",
+    "feature":"identity",
+    "source":"middleware",
+    "response":{
+      "object":"list",
+      "model":"text-embedding-3-small",
+      "data":[{"object":"embedding","index":0}],
+      "usage":{"prompt_tokens":12,"total_tokens":12}
+    }
+  }'
+```
+
 ### Hand-built image / embed events
 
-Non-token APIs (Replicate/Jina embeds, Fal, or OpenAI Images without from-response) use `POST /api/ingest` with an explicit `unitType`. Same vendor `provider` slug as Connections — do not invent `openai-images`.
+Non-token APIs (Replicate/Jina embeds, Fal, or OpenAI without from-response) use `POST /api/ingest` with an explicit `unitType`. Same vendor `provider` slug as Connections — do not invent `openai-images`.
 
 ```bash
 # OpenAI Images (hand-built; also valid)

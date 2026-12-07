@@ -166,6 +166,28 @@ export function registerVerifyIngestTool(
             },
           }),
         );
+        const embedId = smokeId("emb-smoke");
+        results.push(
+          await postJson(config, INGEST_ENDPOINTS.fromResponse.path, {
+            adapter: "openai",
+            kind: "embeddings",
+            project,
+            keyLabel: label,
+            source: "smoke",
+            agent: "mcp-verify-ingest",
+            feature: "verify",
+            response: {
+              id: embedId,
+              object: "list",
+              model: "text-embedding-3-small",
+              data: [{ object: "embedding", index: 0 }],
+              usage: {
+                prompt_tokens: 4,
+                total_tokens: 4,
+              },
+            },
+          }),
+        );
       }
 
       if (probe === "event" || probe === "both") {

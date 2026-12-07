@@ -10,7 +10,7 @@ import {
   RESPONSE_KINDS,
 } from "@/lib/ingest/from-response/dispatch";
 
-export const INGEST_CONTRACT_VERSION = 3 as const;
+export const INGEST_CONTRACT_VERSION = 4 as const;
 
 export const INGEST_ENV = {
   url: "TOKENLEDGER_URL",
@@ -37,7 +37,7 @@ export const INGEST_ENDPOINTS = {
     method: "POST",
     path: "/api/ingest/from-response",
     summary:
-      "LLM / media calls. Send adapter + raw (or assembled) provider JSON (+ optional kind, default chat). kind=images works with adapter=openai (Images API data[]). Embeddings still use hand-built /api/ingest. Prefer responses with a stable id when available.",
+      "LLM / media calls. Send adapter + raw (or assembled) provider JSON (+ optional kind, default chat). kind=images|embeddings work with adapter=openai. Replicate/Jina embeds still use hand-built /api/ingest. Prefer responses with a stable id when available.",
   },
 } as const;
 
@@ -182,7 +182,7 @@ export function formatIngestContractMarkdown(
 
 ## from-response kinds
 
-\`${kinds}\` (default \`${contract.defaultResponseKind}\`). \`chat\` for all adapters; \`images\` for \`adapter: openai\` (Images API). \`embeddings\` still needs hand-built \`POST /api/ingest\` with \`unitType: embed\`.
+\`${kinds}\` (default \`${contract.defaultResponseKind}\`). \`chat\` for all adapters; \`images\` and \`embeddings\` for \`adapter: openai\`. Replicate/Jina embeds stay on hand-built \`POST /api/ingest\` with \`unitType: embed\`.
 
 ## unitType values
 
@@ -241,6 +241,26 @@ export function curlFromResponseImagesExample(
     "feature":"avatar",
     "source":"middleware",
     "response":{"created":1700000000,"model":"gpt-image-1","data":[{"b64_json":"…"}],"usage":{"input_tokens":20,"output_tokens":80,"total_tokens":100}}
+  }'`;
+}
+
+/** OpenAI Embeddings via from-response (kind=embeddings). Vectors may be stripped. */
+export function curlFromResponseEmbeddingsExample(
+  baseUrl: string = INGEST_ENV.defaultUrl,
+): string {
+  const { path } = INGEST_ENDPOINTS.fromResponse;
+  return `curl -s -X POST ${baseUrl}${path} \\
+  -H 'content-type: application/json' \\
+  -H "authorization: Bearer $${INGEST_ENV.secret}" \\
+  -d '{
+    "adapter":"openai",
+    "kind":"embeddings",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"closet-embed",
+    "feature":"identity",
+    "source":"middleware",
+    "response":{"object":"list","model":"text-embedding-3-small","data":[{"object":"embedding","index":0}],"usage":{"prompt_tokens":12,"total_tokens":12}}
   }'`;
 }
 

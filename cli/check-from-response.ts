@@ -5,6 +5,7 @@
  */
 import {
   fromAnthropicResponse,
+  fromOpenAIEmbeddingsResponse,
   fromOpenAIImagesResponse,
   fromOpenAIResponse,
   fromOpenRouterResponse,
@@ -66,7 +67,10 @@ const imagesDalle = fromOpenAIImagesResponse(
   {
     created: 1_700_000_000,
     model: "dall-e-3",
-    data: [{ url: "https://example.com/a.png" }, { url: "https://example.com/b.png" }],
+    data: [
+      { url: "https://example.com/a.png" },
+      { url: "https://example.com/b.png" },
+    ],
   },
   { ...meta, project: "stylens", keyLabel: "stylens", agent: "avatar-twin" },
 );
@@ -85,6 +89,28 @@ const imagesGpt = fromProviderResponse(
   },
   { ...meta, project: "stylens", keyLabel: "stylens", feature: "avatar" },
   "images",
+);
+
+const embeddingsThin = fromOpenAIEmbeddingsResponse(
+  {
+    object: "list",
+    model: "text-embedding-3-small",
+    data: [{ object: "embedding", index: 0 }, { object: "embedding", index: 1 }],
+    usage: { prompt_tokens: 12, total_tokens: 12 },
+  },
+  { ...meta, project: "stylens", keyLabel: "stylens", agent: "closet-embed" },
+);
+
+const embeddingsViaDispatch = fromProviderResponse(
+  "openai",
+  {
+    object: "list",
+    model: "text-embedding-3-small",
+    data: [{ index: 0 }],
+    usage: { prompt_tokens: 5, total_tokens: 5 },
+  },
+  { ...meta, project: "stylens", keyLabel: "stylens", feature: "identity" },
+  "embeddings",
 );
 
 let failed = false;
@@ -114,11 +140,27 @@ try {
   rejectedImagesOnOpenRouter = true;
 }
 
-let rejectedEmbeddingsKind = false;
+let rejectedEmptyEmbeddings = false;
 try {
-  fromProviderResponse("openai", chatPayload, meta, "embeddings");
+  fromOpenAIEmbeddingsResponse({ model: "text-embedding-3-small", data: [] }, meta);
 } catch {
-  rejectedEmbeddingsKind = true;
+  rejectedEmptyEmbeddings = true;
+}
+
+let rejectedEmbeddingsOnAnthropic = false;
+try {
+  fromProviderResponse(
+    "anthropic",
+    {
+      model: "text-embedding-3-small",
+      data: [{ index: 0 }],
+      usage: { prompt_tokens: 1, total_tokens: 1 },
+    },
+    meta,
+    "embeddings",
+  );
+} catch {
+  rejectedEmbeddingsOnAnthropic = true;
 }
 
 console.log(
@@ -131,10 +173,13 @@ console.log(
       viaDispatchChat,
       imagesDalle,
       imagesGpt,
+      embeddingsThin,
+      embeddingsViaDispatch,
       rejectsEmptyUsage: !failed,
       rejectsEmptyImages: rejectedEmptyImages,
       rejectsImagesOnOpenRouter: rejectedImagesOnOpenRouter,
-      rejectsEmbeddingsKind: rejectedEmbeddingsKind,
+      rejectsEmptyEmbeddings: rejectedEmptyEmbeddings,
+      rejectsEmbeddingsOnAnthropic: rejectedEmbeddingsOnAnthropic,
     },
     null,
     2,
@@ -156,8 +201,13 @@ if (!rejectedImagesOnOpenRouter) {
   process.exit(1);
 }
 
-if (!rejectedEmbeddingsKind) {
-  console.error("expected kind=embeddings to throw until parsers ship");
+if (!rejectedEmptyEmbeddings) {
+  console.error("expected empty embeddings data[] without usage to throw");
+  process.exit(1);
+}
+
+if (!rejectedEmbeddingsOnAnthropic) {
+  console.error("expected kind=embeddings on anthropic to throw");
   process.exit(1);
 }
 
@@ -168,5 +218,22 @@ if (imagesDalle.unitType !== "image" || imagesDalle.units !== 2) {
 
 if (imagesGpt.unitType !== "image" || imagesGpt.units !== 1) {
   console.error("expected gpt-image → unitType image units=1");
+  process.exit(1);
+}
+
+if (
+  embeddingsThin.unitType !== "embed" ||
+  embeddingsThin.units !== 2 ||
+  embeddingsThin.inputTokens !== 12
+) {
+  console.error("expected embeddings → unitType embed units=2 inputTokens=12");
+  process.exit(1);
+}
+
+if (
+  embeddingsViaDispatch.unitType !== "embed" ||
+  embeddingsViaDispatch.units !== 1
+) {
+  console.error("expected dispatch embeddings → unitType embed units=1");
   process.exit(1);
 }

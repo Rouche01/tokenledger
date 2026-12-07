@@ -11,7 +11,7 @@ import { ingestFromResponse } from "@/lib/ingest/from-response/ingest";
 
 const bodySchema = z.object({
   adapter: z.enum(RESPONSE_ADAPTERS),
-  /** Defaults to chat. `images` supported for adapter=openai; embeddings still hand-built. */
+  /** Defaults to chat. `images` / `embeddings` supported for adapter=openai. */
   kind: z.enum(RESPONSE_KINDS).optional().default(DEFAULT_RESPONSE_KIND),
   response: z.unknown(),
   project: z.string().min(1),
@@ -33,7 +33,7 @@ const bodySchema = z.object({
  * POST — normalize a known provider LLM response, then ingest.
  * Body: { adapter, response, project, kind?, keyLabel?, agent?, … }
  * Not a universal webhook: adapter must be openai | openrouter | anthropic.
- * Optional kind defaults to chat; kind=images works with adapter=openai.
+ * Optional kind defaults to chat; kind=images|embeddings work with adapter=openai.
  */
 export async function POST(req: Request) {
   const denied = authorizeIngest(req);
