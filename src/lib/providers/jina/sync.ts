@@ -34,6 +34,7 @@ const NOTE =
  */
 export async function syncJinaProvider(
   providerId: number,
+  organizationId?: string,
 ): Promise<JinaSyncResult> {
   const provider = db
     .select()
@@ -41,7 +42,11 @@ export async function syncJinaProvider(
     .where(eq(providers.id, providerId))
     .get();
 
-  if (!provider || provider.slug !== JINA_SLUG) {
+  if (
+    !provider ||
+    provider.slug !== JINA_SLUG ||
+    (organizationId && provider.organizationId !== organizationId)
+  ) {
     throw new Error(`Jina provider ${providerId} not found`);
   }
   if (!provider.encryptedApiKey) {
@@ -52,7 +57,7 @@ export async function syncJinaProvider(
 
   try {
     const { model, promptTokens } = await validateJinaApiKey(apiKey);
-    recordBalance(provider.id, null);
+    recordBalance(provider.id, null, "api", provider.organizationId);
     markSyncOk(provider.id, {
       mode: "key_check_only",
       note: NOTE,
@@ -76,12 +81,14 @@ export async function syncJinaProvider(
 }
 
 export function upsertJinaConnection(input: {
+  organizationId: string;
   encryptedApiKey: string;
   keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
   return upsertProviderConnection({
+    organizationId: input.organizationId,
     slug: JINA_SLUG,
     displayName: input.displayName ?? "Jina",
     encryptedApiKey: input.encryptedApiKey,
@@ -90,16 +97,18 @@ export function upsertJinaConnection(input: {
   });
 }
 
-export async function syncAllJinaProviders(): Promise<JinaSyncResult[]> {
+export async function syncAllJinaProviders(
+  organizationId?: string,
+): Promise<JinaSyncResult[]> {
   const results: JinaSyncResult[] = [];
-  for (const row of listKeyedProviders(JINA_SLUG)) {
-    results.push(await syncJinaProvider(row.id));
+  for (const row of listKeyedProviders(JINA_SLUG, organizationId)) {
+    results.push(await syncJinaProvider(row.id, row.organizationId));
   }
   return results;
 }
 
-export function getPrimaryJinaProvider() {
-  return getPrimaryProvider(JINA_SLUG);
+export function getPrimaryJinaProvider(organizationId?: string) {
+  return getPrimaryProvider(JINA_SLUG, organizationId);
 }
 
 export { JinaApiError };

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -9,24 +9,43 @@ import {
 } from "@/db/schema";
 import { encryptSecret } from "@/lib/crypto";
 
-export function listAlertRules() {
-  return db.select().from(alertRules).all();
+import { getBudget } from "./budgets";
+
+export function listAlertRules(organizationId: string) {
+  return db
+    .select()
+    .from(alertRules)
+    .where(eq(alertRules.organizationId, organizationId))
+    .all();
 }
 
-export function getAlertRule(id: number) {
-  return db.select().from(alertRules).where(eq(alertRules.id, id)).get();
+export function getAlertRule(id: number, organizationId: string) {
+  return db
+    .select()
+    .from(alertRules)
+    .where(
+      and(eq(alertRules.id, id), eq(alertRules.organizationId, organizationId)),
+    )
+    .get();
 }
 
-export function createAlertRule(input: {
-  kind: AlertKind;
-  channel?: AlertChannel;
-  target: string;
-  budgetId?: number | null;
-  configJson?: Record<string, unknown>;
-  /** Plain Telegram bot token — stored encrypted in configJson. */
-  botToken?: string;
-  enabled?: boolean;
-}) {
+export function createAlertRule(
+  organizationId: string,
+  input: {
+    kind: AlertKind;
+    channel?: AlertChannel;
+    target: string;
+    budgetId?: number | null;
+    configJson?: Record<string, unknown>;
+    /** Plain Telegram bot token — stored encrypted in configJson. */
+    botToken?: string;
+    enabled?: boolean;
+  },
+) {
+  if (input.budgetId != null && !getBudget(input.budgetId, organizationId)) {
+    throw new Error("Budget not found in organization");
+  }
+
   const now = new Date();
   const configJson = { ...(input.configJson ?? {}) };
   if (input.botToken) {
@@ -37,6 +56,7 @@ export function createAlertRule(input: {
   return db
     .insert(alertRules)
     .values({
+      organizationId,
       kind: input.kind,
       channel: input.channel ?? "telegram",
       target: input.target,
@@ -52,6 +72,7 @@ export function createAlertRule(input: {
 
 export function updateAlertRule(
   id: number,
+  organizationId: string,
   patch: Partial<{
     kind: AlertKind;
     channel: AlertChannel;
@@ -63,8 +84,12 @@ export function updateAlertRule(
   }>,
 ) {
   const now = new Date();
-  const existing = getAlertRule(id);
+  const existing = getAlertRule(id, organizationId);
   if (!existing) return undefined;
+
+  if (patch.budgetId != null && !getBudget(patch.budgetId, organizationId)) {
+    throw new Error("Budget not found in organization");
+  }
 
   const configJson = {
     ...(existing.configJson ?? {}),
@@ -76,24 +101,32 @@ export function updateAlertRule(
   }
 
   const { botToken: _b, configJson: _c, ...rest } = patch;
+  void _b;
+  void _c;
   db.update(alertRules)
     .set({
       ...rest,
       configJson,
       updatedAt: now,
     })
-    .where(eq(alertRules.id, id))
+    .where(
+      and(eq(alertRules.id, id), eq(alertRules.organizationId, organizationId)),
+    )
     .run();
-  return getAlertRule(id);
+  return getAlertRule(id, organizationId);
 }
 
-export function deleteAlertRule(id: number) {
-  db.delete(alertRules).where(eq(alertRules.id, id)).run();
+export function deleteAlertRule(id: number, organizationId: string) {
+  db.delete(alertRules)
+    .where(
+      and(eq(alertRules.id, id), eq(alertRules.organizationId, organizationId)),
+    )
+    .run();
 }
 
 /** Safe view — never returns encrypted token plaintext. */
-export function listAlertRulesPublic() {
-  return listAlertRules().map((r) => ({
+export function listAlertRulesPublic(organizationId: string) {
+  return listAlertRules(organizationId).map((r) => ({
     id: r.id,
     kind: r.kind,
     channel: r.channel,

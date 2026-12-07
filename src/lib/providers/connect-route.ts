@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { encryptSecret } from "@/lib/crypto";
 import type { UsageTags } from "@/db/schema";
+import { requireActiveOrgForApi } from "@/lib/auth/org";
+import { encryptSecret } from "@/lib/crypto";
 
 const connectBody = z.object({
   apiKey: z.string().min(10),
@@ -14,6 +15,7 @@ const connectBody = z.object({
 export async function handleProviderConnect(opts: {
   req: Request;
   upsert: (input: {
+    organizationId: string;
     encryptedApiKey: string;
     keyLabel?: string;
     displayName?: string;
@@ -27,6 +29,9 @@ export async function handleProviderConnect(opts: {
     encryptedApiKey: string | null;
   };
 }) {
+  const auth = await requireActiveOrgForApi(opts.req);
+  if (!auth.ok) return auth.response;
+
   let json: unknown;
   try {
     json = await opts.req.json();
@@ -44,6 +49,7 @@ export async function handleProviderConnect(opts: {
 
   try {
     const row = opts.upsert({
+      organizationId: auth.organizationId,
       encryptedApiKey: encryptSecret(parsed.data.apiKey),
       keyLabel: parsed.data.keyLabel,
       displayName: parsed.data.displayName,
@@ -63,8 +69,8 @@ export async function handleProviderConnect(opts: {
   }
 }
 
-export function handleProviderStatus(
-  listConnections: () => Array<{
+export async function handleProviderStatus(
+  listConnections: (organizationId: string) => Array<{
     id: number;
     displayName: string;
     keyLabel: string;
@@ -74,8 +80,14 @@ export function handleProviderStatus(
     lastSyncError: string | null;
     lastSyncMetaJson: unknown;
   }>,
+  req?: Request,
 ) {
-  const rows = listConnections().filter((r) => r.encryptedApiKey);
+  const auth = await requireActiveOrgForApi(req);
+  if (!auth.ok) return auth.response;
+
+  const rows = listConnections(auth.organizationId).filter(
+    (r) => r.encryptedApiKey,
+  );
   if (rows.length === 0) {
     return NextResponse.json({ connected: false, connections: [] });
   }

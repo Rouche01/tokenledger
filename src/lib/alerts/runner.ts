@@ -21,13 +21,14 @@ import {
 } from "./spend-window";
 import type { AlertPayload, AlertRunSummary } from "./types";
 
-function alreadyDelivered(fingerprint: string): boolean {
+function alreadyDelivered(organizationId: string, fingerprint: string): boolean {
   return Boolean(
     db
       .select({ id: alertDeliveries.id })
       .from(alertDeliveries)
       .where(
         and(
+          eq(alertDeliveries.organizationId, organizationId),
           eq(alertDeliveries.fingerprint, fingerprint),
           eq(alertDeliveries.status, "sent"),
         ),
@@ -42,7 +43,7 @@ async function deliver(
   summary: AlertRunSummary,
 ) {
   summary.checked += 1;
-  if (alreadyDelivered(payload.fingerprint)) {
+  if (alreadyDelivered(rule.organizationId, payload.fingerprint)) {
     summary.skipped += 1;
     summary.results.push({
       fingerprint: payload.fingerprint,
@@ -59,6 +60,7 @@ async function deliver(
     });
     db.insert(alertDeliveries)
       .values({
+        organizationId: rule.organizationId,
         ruleId: rule.id,
         fingerprint: payload.fingerprint,
         payloadJson: {
@@ -93,6 +95,7 @@ function evalBudgetThresholds(
   rule: AlertRule,
   now: Date,
 ): AlertPayload[] {
+  void rule;
   const spent = budgetSpend(budget, now);
   const pct = budget.amountUsd > 0 ? (spent / budget.amountUsd) * 100 : 0;
   const thresholds = [...(budget.thresholdsJson ?? [50, 80, 100])].sort(
@@ -134,12 +137,16 @@ function evalLowBalance(rule: AlertRule, now: Date): AlertPayload[] {
       ? rule.configJson.provider
       : null;
 
-  const providerRows = db.select().from(providers).all();
+  const providerRows = db
+    .select()
+    .from(providers)
+    .where(eq(providers.organizationId, rule.organizationId))
+    .all();
   const out: AlertPayload[] = [];
 
   for (const p of providerRows) {
     if (providerSlug && p.slug !== providerSlug) continue;
-    const bal = getEffectiveBalance(p.id);
+    const bal = getEffectiveBalance(p.id, rule.organizationId);
     if (bal.balanceUsd == null) continue;
     if (bal.balanceUsd > floor) continue;
 
@@ -176,8 +183,8 @@ function evalSpike(rule: AlertRule, now: Date): AlertPayload[] {
       ? rule.configJson.windowDays
       : 7;
 
-  const today = todaySpend(now);
-  const avg = avgDailySpend(windowDays, now);
+  const today = todaySpend(rule.organizationId, now);
+  const avg = avgDailySpend(rule.organizationId, windowDays, now);
   if (avg <= 0) return [];
   if (today < avg * multiplier) return [];
 
@@ -195,8 +202,17 @@ function evalSpike(rule: AlertRule, now: Date): AlertPayload[] {
   ];
 }
 
-/** Evaluate all enabled alert rules and deliver via pluggable notifiers. */
-export async function runAlertChecks(now = new Date()): Promise<AlertRunSummary> {
+export type RunAlertChecksOptions = {
+  /** Limit evaluation to one organization (dashboard trigger). */
+  organizationId?: string;
+  now?: Date;
+};
+
+/** Evaluate enabled alert rules (scoped per rule's org) and deliver via notifiers. */
+export async function runAlertChecks(
+  opts: RunAlertChecksOptions = {},
+): Promise<AlertRunSummary> {
+  const now = opts.now ?? new Date();
   const summary: AlertRunSummary = {
     checked: 0,
     sent: 0,
@@ -205,11 +221,14 @@ export async function runAlertChecks(now = new Date()): Promise<AlertRunSummary>
     results: [],
   };
 
-  const rules = db
-    .select()
-    .from(alertRules)
-    .where(eq(alertRules.enabled, true))
-    .all();
+  const ruleWhere = opts.organizationId
+    ? and(
+        eq(alertRules.enabled, true),
+        eq(alertRules.organizationId, opts.organizationId),
+      )
+    : eq(alertRules.enabled, true);
+
+  const rules = db.select().from(alertRules).where(ruleWhere).all();
 
   for (const rule of rules) {
     let payloads: AlertPayload[] = [];
@@ -219,9 +238,23 @@ export async function runAlertChecks(now = new Date()): Promise<AlertRunSummary>
         ? db
             .select()
             .from(budgets)
-            .where(eq(budgets.id, rule.budgetId))
+            .where(
+              and(
+                eq(budgets.id, rule.budgetId),
+                eq(budgets.organizationId, rule.organizationId),
+              ),
+            )
             .all()
-        : db.select().from(budgets).where(eq(budgets.enabled, true)).all();
+        : db
+            .select()
+            .from(budgets)
+            .where(
+              and(
+                eq(budgets.enabled, true),
+                eq(budgets.organizationId, rule.organizationId),
+              ),
+            )
+            .all();
 
       for (const b of budgetList) {
         if (!b.enabled) continue;

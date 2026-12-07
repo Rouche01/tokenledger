@@ -29,6 +29,13 @@
       "when": 1796657738303,
       "tag": "0003_auth_org_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796661174226,
+      "tag": "0004_org_scoped_ledger",
+      "breakpoints": true
     }
   ]
 }

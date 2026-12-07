@@ -54,6 +54,7 @@ export type OpenRouterSyncResult = {
 
 export async function syncOpenRouterProvider(
   providerId: number,
+  organizationId?: string,
 ): Promise<OpenRouterSyncResult> {
   const provider = db
     .select()
@@ -61,7 +62,11 @@ export async function syncOpenRouterProvider(
     .where(eq(providers.id, providerId))
     .get();
 
-  if (!provider || provider.slug !== OPENROUTER_SLUG) {
+  if (
+    !provider ||
+    provider.slug !== OPENROUTER_SLUG ||
+    (organizationId && provider.organizationId !== organizationId)
+  ) {
     throw new Error(`OpenRouter provider ${providerId} not found`);
   }
   if (!provider.encryptedApiKey) {
@@ -92,6 +97,7 @@ export async function syncOpenRouterProvider(
           continue;
         }
         upsertUsageEvent({
+          organizationId: provider.organizationId,
           providerSlug: OPENROUTER_SLUG,
           providerId: provider.id,
           model: row.model,
@@ -121,6 +127,7 @@ export async function syncOpenRouterProvider(
       const day = utcDateString(now);
       const occurredAt = noonUtc(day)!;
       upsertUsageEvent({
+        organizationId: provider.organizationId,
         providerSlug: OPENROUTER_SLUG,
         providerId: provider.id,
         model: null,
@@ -135,7 +142,7 @@ export async function syncOpenRouterProvider(
     }
 
     const balanceUsd = resolveBalanceUsd(keyInfo, credits);
-    recordBalance(provider.id, balanceUsd);
+    recordBalance(provider.id, balanceUsd, "api", provider.organizationId);
     // Preserve limit_remaining nuance via a second write of balanceRaw
     db.update(providers)
       .set({
@@ -199,12 +206,14 @@ function resolveBalanceUsd(
 }
 
 export function upsertOpenRouterConnection(input: {
+  organizationId: string;
   encryptedApiKey: string;
   keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
   return upsertProviderConnection({
+    organizationId: input.organizationId,
     slug: OPENROUTER_SLUG,
     displayName: input.displayName ?? "OpenRouter",
     encryptedApiKey: input.encryptedApiKey,
@@ -216,20 +225,22 @@ export function upsertOpenRouterConnection(input: {
   });
 }
 
-/** Sync every OpenRouter connection that has a key. */
-export async function syncAllOpenRouterProviders(): Promise<OpenRouterSyncResult[]> {
-  const rows = listKeyedProviders(OPENROUTER_SLUG);
+/** Sync every OpenRouter connection that has a key (optionally scoped to one org). */
+export async function syncAllOpenRouterProviders(
+  organizationId?: string,
+): Promise<OpenRouterSyncResult[]> {
+  const rows = listKeyedProviders(OPENROUTER_SLUG, organizationId);
   const results: OpenRouterSyncResult[] = [];
   for (const row of rows) {
-    results.push(await syncOpenRouterProvider(row.id));
+    results.push(await syncOpenRouterProvider(row.id, row.organizationId));
   }
   return results;
 }
 
-export function getPrimaryOpenRouterProvider() {
-  return getPrimaryProvider(OPENROUTER_SLUG);
+export function getPrimaryOpenRouterProvider(organizationId?: string) {
+  return getPrimaryProvider(OPENROUTER_SLUG, organizationId);
 }
 
-export function listOpenRouterProviders() {
-  return listKeyedProviders(OPENROUTER_SLUG);
+export function listOpenRouterProviders(organizationId?: string) {
+  return listKeyedProviders(OPENROUTER_SLUG, organizationId);
 }

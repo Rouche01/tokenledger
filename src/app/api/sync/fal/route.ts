@@ -8,6 +8,7 @@ import { handleProviderSync } from "@/lib/providers/sync-route";
 export async function POST(req: Request) {
   return handleProviderSync({
     req,
+    slug: "fal",
     syncOne: syncFalProvider,
     syncAll: syncAllFalProviders,
     emptyError:

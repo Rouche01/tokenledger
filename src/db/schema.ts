@@ -8,6 +8,8 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import { organization } from "./auth-schema";
+
 /** Canonical unit for a spend row — tokens-only is not enough (Fal / Replicate / Jina). */
 export const UNIT_TYPES = [
   "tokens",
@@ -60,6 +62,9 @@ export const providers = sqliteTable(
   "providers",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
     /** Stable slug: openrouter | openai | anthropic | gemini | fal | … */
     slug: text("slug").notNull(),
     displayName: text("display_name").notNull(),
@@ -95,7 +100,12 @@ export const providers = sqliteTable(
       .default(nowMs),
   },
   (t) => [
-    uniqueIndex("providers_slug_key_label_uidx").on(t.slug, t.keyLabel),
+    uniqueIndex("providers_org_slug_key_label_uidx").on(
+      t.organizationId,
+      t.slug,
+      t.keyLabel,
+    ),
+    index("providers_organization_id_idx").on(t.organizationId),
   ],
 );
 
@@ -104,6 +114,9 @@ export const usageEvents = sqliteTable(
   "usage_events",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
     providerId: integer("provider_id").references(() => providers.id, {
       onDelete: "set null",
     }),
@@ -133,15 +146,26 @@ export const usageEvents = sqliteTable(
       .default(nowMs),
   },
   (t) => [
-    uniqueIndex("usage_events_provider_external_uidx").on(
+    uniqueIndex("usage_events_org_provider_external_uidx").on(
+      t.organizationId,
       t.provider,
       t.externalId,
     ),
-    index("usage_events_occurred_at_idx").on(t.occurredAt),
-    index("usage_events_provider_occurred_idx").on(t.provider, t.occurredAt),
-    index("usage_events_tag_project_idx").on(t.tagProject),
-    index("usage_events_tag_source_idx").on(t.tagSource),
-    index("usage_events_tag_feature_idx").on(t.tagFeature),
+    index("usage_events_org_occurred_idx").on(t.organizationId, t.occurredAt),
+    index("usage_events_org_provider_occurred_idx").on(
+      t.organizationId,
+      t.provider,
+      t.occurredAt,
+    ),
+    index("usage_events_org_tag_project_idx").on(
+      t.organizationId,
+      t.tagProject,
+    ),
+    index("usage_events_org_tag_source_idx").on(t.organizationId, t.tagSource),
+    index("usage_events_org_tag_feature_idx").on(
+      t.organizationId,
+      t.tagFeature,
+    ),
   ],
 );
 
@@ -150,6 +174,9 @@ export const balances = sqliteTable(
   "balances",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
     providerId: integer("provider_id")
       .notNull()
       .references(() => providers.id, { onDelete: "cascade" }),
@@ -165,7 +192,11 @@ export const balances = sqliteTable(
       .default(nowMs),
   },
   (t) => [
-    index("balances_provider_observed_idx").on(t.providerId, t.observedAt),
+    index("balances_org_provider_observed_idx").on(
+      t.organizationId,
+      t.providerId,
+      t.observedAt,
+    ),
   ],
 );
 
@@ -173,6 +204,9 @@ export const budgets = sqliteTable(
   "budgets",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     scope: text("scope").$type<BudgetScope>().notNull().default("global"),
     /** When scope=provider: provider slug. When scope=tag: "key=value". */
@@ -192,42 +226,54 @@ export const budgets = sqliteTable(
       .notNull()
       .default(nowMs),
   },
-  (t) => [index("budgets_scope_idx").on(t.scope, t.scopeValue)],
+  (t) => [
+    index("budgets_org_scope_idx").on(t.organizationId, t.scope, t.scopeValue),
+  ],
 );
 
-export const alertRules = sqliteTable("alert_rules", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  kind: text("kind").$type<AlertKind>().notNull(),
-  channel: text("channel").$type<AlertChannel>().notNull().default("telegram"),
-  /**
-   * Channel-specific destination:
-   * - telegram: chat id
-   * - webhook/discord: URL
-   * - email: address
-   */
-  target: text("target").notNull(),
-  /** Optional link to a budget for kind=budget. */
-  budgetId: integer("budget_id").references(() => budgets.id, {
-    onDelete: "cascade",
-  }),
-  /** For low_balance: floor USD. For spike: optional multiplier override. */
-  configJson: text("config_json", { mode: "json" })
-    .$type<Record<string, unknown>>()
-    .notNull()
-    .default({}),
-  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
-  createdAt: integer("created_at", { mode: "timestamp_ms" })
-    .notNull()
-    .default(nowMs),
-  updatedAt: integer("updated_at", { mode: "timestamp_ms" })
-    .notNull()
-    .default(nowMs),
-});
+export const alertRules = sqliteTable(
+  "alert_rules",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<AlertKind>().notNull(),
+    channel: text("channel").$type<AlertChannel>().notNull().default("telegram"),
+    /**
+     * Channel-specific destination:
+     * - telegram: chat id
+     * - webhook/discord: URL
+     * - email: address
+     */
+    target: text("target").notNull(),
+    /** Optional link to a budget for kind=budget. */
+    budgetId: integer("budget_id").references(() => budgets.id, {
+      onDelete: "cascade",
+    }),
+    /** For low_balance: floor USD. For spike: optional multiplier override. */
+    configJson: text("config_json", { mode: "json" })
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(nowMs),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(nowMs),
+  },
+  (t) => [index("alert_rules_organization_id_idx").on(t.organizationId)],
+);
 
 export const alertDeliveries = sqliteTable(
   "alert_deliveries",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
     ruleId: integer("rule_id")
       .notNull()
       .references(() => alertRules.id, { onDelete: "cascade" }),
@@ -242,7 +288,10 @@ export const alertDeliveries = sqliteTable(
     error: text("error"),
   },
   (t) => [
-    uniqueIndex("alert_deliveries_fingerprint_uidx").on(t.fingerprint),
+    uniqueIndex("alert_deliveries_org_fingerprint_uidx").on(
+      t.organizationId,
+      t.fingerprint,
+    ),
     index("alert_deliveries_rule_delivered_idx").on(t.ruleId, t.deliveredAt),
   ],
 );

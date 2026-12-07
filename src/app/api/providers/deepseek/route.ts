@@ -15,6 +15,9 @@ export async function POST(req: Request) {
   });
 }
 
-export async function GET() {
-  return handleProviderStatus(() => listKeyedProviders(DEEPSEEK_SLUG));
+export async function GET(req: Request) {
+  return handleProviderStatus(
+    (organizationId) => listKeyedProviders(DEEPSEEK_SLUG, organizationId),
+    req,
+  );
 }

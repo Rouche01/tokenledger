@@ -2,7 +2,7 @@
  * One-shot sanity check for hybrid project attribution (no Next request).
  * Usage: npx tsx --env-file=.env cli/check-hybrid-attribution.ts
  */
-import { and, gte, sql } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 
 import { db } from "../src/db";
 import { usageEvents } from "../src/db/schema";
@@ -11,11 +11,16 @@ import {
   projectKey,
   syncSourceClause,
 } from "../src/lib/analytics/attribution";
+import { getDefaultOrganizationId } from "../src/lib/auth/org";
 
+const organizationId = getDefaultOrganizationId();
 const from = new Date(
   Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1),
 );
-const base = gte(usageEvents.occurredAt, from);
+const base = and(
+  eq(usageEvents.organizationId, organizationId),
+  gte(usageEvents.occurredAt, from),
+);
 
 const ingest = db
   .select({

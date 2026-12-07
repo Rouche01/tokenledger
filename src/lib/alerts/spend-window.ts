@@ -56,12 +56,17 @@ function scopeFilters(scope: BudgetScope, scopeValue: string | null) {
 }
 
 export function sumSpendUsd(input: {
+  organizationId: string;
   from: Date;
   to?: Date;
   scope?: BudgetScope;
   scopeValue?: string | null;
 }): number {
-  const parts = [excludeSmokeClause(), gte(usageEvents.occurredAt, input.from)];
+  const parts = [
+    eq(usageEvents.organizationId, input.organizationId),
+    excludeSmokeClause(),
+    gte(usageEvents.occurredAt, input.from),
+  ];
   if (input.to) parts.push(lt(usageEvents.occurredAt, input.to));
   const scope = scopeFilters(
     input.scope ?? "global",
@@ -82,6 +87,7 @@ export function sumSpendUsd(input: {
 
 export function budgetSpend(budget: Budget, now = new Date()): number {
   return sumSpendUsd({
+    organizationId: budget.organizationId,
     from: periodStart(budget.period, now),
     scope: budget.scope,
     scopeValue: budget.scopeValue,
@@ -89,16 +95,20 @@ export function budgetSpend(budget: Budget, now = new Date()): number {
 }
 
 /** Average daily spend over the last `days` full UTC days (excluding today). */
-export function avgDailySpend(days = 7, now = new Date()): number {
+export function avgDailySpend(
+  organizationId: string,
+  days = 7,
+  now = new Date(),
+): number {
   const today = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
   );
   const from = new Date(today);
   from.setUTCDate(from.getUTCDate() - days);
-  const total = sumSpendUsd({ from, to: today });
+  const total = sumSpendUsd({ organizationId, from, to: today });
   return total / days;
 }
 
-export function todaySpend(now = new Date()): number {
-  return sumSpendUsd({ from: periodStart("daily", now) });
+export function todaySpend(organizationId: string, now = new Date()): number {
+  return sumSpendUsd({ organizationId, from: periodStart("daily", now) });
 }

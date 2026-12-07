@@ -33,6 +33,7 @@ const NOTE =
  */
 export async function syncGeminiProvider(
   providerId: number,
+  organizationId?: string,
 ): Promise<GeminiSyncResult> {
   const provider = db
     .select()
@@ -40,7 +41,11 @@ export async function syncGeminiProvider(
     .where(eq(providers.id, providerId))
     .get();
 
-  if (!provider || provider.slug !== GEMINI_SLUG) {
+  if (
+    !provider ||
+    provider.slug !== GEMINI_SLUG ||
+    (organizationId && provider.organizationId !== organizationId)
+  ) {
     throw new Error(`Gemini provider ${providerId} not found`);
   }
   if (!provider.encryptedApiKey) {
@@ -51,7 +56,7 @@ export async function syncGeminiProvider(
 
   try {
     const { modelCount } = await validateGeminiApiKey(apiKey);
-    recordBalance(provider.id, null);
+    recordBalance(provider.id, null, "api", provider.organizationId);
     markSyncOk(provider.id, {
       mode: "key_check_only",
       note: NOTE,
@@ -73,12 +78,14 @@ export async function syncGeminiProvider(
 }
 
 export function upsertGeminiConnection(input: {
+  organizationId: string;
   encryptedApiKey: string;
   keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
   return upsertProviderConnection({
+    organizationId: input.organizationId,
     slug: GEMINI_SLUG,
     displayName: input.displayName ?? "Gemini",
     encryptedApiKey: input.encryptedApiKey,
@@ -87,16 +94,18 @@ export function upsertGeminiConnection(input: {
   });
 }
 
-export async function syncAllGeminiProviders(): Promise<GeminiSyncResult[]> {
+export async function syncAllGeminiProviders(
+  organizationId?: string,
+): Promise<GeminiSyncResult[]> {
   const results: GeminiSyncResult[] = [];
-  for (const row of listKeyedProviders(GEMINI_SLUG)) {
-    results.push(await syncGeminiProvider(row.id));
+  for (const row of listKeyedProviders(GEMINI_SLUG, organizationId)) {
+    results.push(await syncGeminiProvider(row.id, row.organizationId));
   }
   return results;
 }
 
-export function getPrimaryGeminiProvider() {
-  return getPrimaryProvider(GEMINI_SLUG);
+export function getPrimaryGeminiProvider(organizationId?: string) {
+  return getPrimaryProvider(GEMINI_SLUG, organizationId);
 }
 
 export { GeminiApiError };

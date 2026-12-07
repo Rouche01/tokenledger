@@ -1,9 +1,10 @@
+import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db";
 import { providers } from "@/db/schema";
+import { requireActiveOrgForApi } from "@/lib/auth/org";
 import {
   getEffectiveBalance,
   recordManualBalance,
@@ -24,6 +25,9 @@ const bodySchema = z.discriminatedUnion("mode", [
 ]);
 
 export async function POST(req: Request) {
+  const auth = await requireActiveOrgForApi(req);
+  if (!auth.ok) return auth.response;
+
   let json: unknown;
   try {
     json = await req.json();
@@ -42,7 +46,12 @@ export async function POST(req: Request) {
   const provider = db
     .select()
     .from(providers)
-    .where(eq(providers.id, parsed.data.providerId))
+    .where(
+      and(
+        eq(providers.id, parsed.data.providerId),
+        eq(providers.organizationId, auth.organizationId),
+      ),
+    )
     .get();
   if (!provider || !provider.encryptedApiKey) {
     return NextResponse.json(
@@ -53,9 +62,17 @@ export async function POST(req: Request) {
 
   try {
     if (parsed.data.mode === "set") {
-      recordManualBalance(parsed.data.providerId, parsed.data.balanceUsd);
+      recordManualBalance(
+        parsed.data.providerId,
+        parsed.data.balanceUsd,
+        auth.organizationId,
+      );
     } else {
-      recordManualTopUp(parsed.data.providerId, parsed.data.amountUsd);
+      recordManualTopUp(
+        parsed.data.providerId,
+        parsed.data.amountUsd,
+        auth.organizationId,
+      );
     }
   } catch (err) {
     return NextResponse.json(
@@ -64,7 +81,10 @@ export async function POST(req: Request) {
     );
   }
 
-  const effective = getEffectiveBalance(parsed.data.providerId);
+  const effective = getEffectiveBalance(
+    parsed.data.providerId,
+    auth.organizationId,
+  );
   return NextResponse.json({
     providerId: parsed.data.providerId,
     ...effective,

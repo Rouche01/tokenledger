@@ -42,8 +42,14 @@ function daysAgoUtc(days: number, d = new Date()): Date {
 }
 
 /** Base filters without hybrid source selection (money-health queries use this). */
-function filterClause(filters: SpendFilters = {}): SQL | undefined {
-  const parts: SQL[] = [excludeSmokeClause()];
+function filterClause(
+  organizationId: string,
+  filters: SpendFilters = {},
+): SQL | undefined {
+  const parts: SQL[] = [
+    eq(usageEvents.organizationId, organizationId),
+    excludeSmokeClause(),
+  ];
   if (filters.provider) parts.push(eq(usageEvents.provider, filters.provider));
   if (filters.project) parts.push(eq(usageEvents.tagProject, filters.project));
   if (filters.model) parts.push(eq(usageEvents.model, filters.model));
@@ -53,8 +59,11 @@ function filterClause(filters: SpendFilters = {}): SQL | undefined {
   return and(...parts);
 }
 
-function hasIngestInScope(filters: SpendFilters): boolean {
-  const where = and(filterClause(filters), ingestSourceClause());
+function hasIngestInScope(
+  organizationId: string,
+  filters: SpendFilters,
+): boolean {
+  const where = and(filterClause(organizationId, filters), ingestSourceClause());
   const row = db
     .select({ n: sql<number>`count(*)` })
     .from(usageEvents)
@@ -70,11 +79,12 @@ function hasIngestInScope(filters: SpendFilters): boolean {
  */
 /** Exported for activity rollups that share Explore filters + hybrid rules. */
 export function filterClauseHybridForProjectFilter(
+  organizationId: string,
   filters: SpendFilters,
 ): SQL | undefined {
-  const base = filterClause(filters);
+  const base = filterClause(organizationId, filters);
   if (!filters.project) return base;
-  const source = hasIngestInScope(filters)
+  const source = hasIngestInScope(organizationId, filters)
     ? ingestSourceClause()
     : syncSourceClause();
   return base ? and(base, source) : source;
@@ -82,6 +92,7 @@ export function filterClauseHybridForProjectFilter(
 
 /** Attribution mode for the active project filter (Explore hint). */
 export async function getProjectFilterAttribution(
+  organizationId: string,
   filters: SpendFilters = {},
 ): Promise<AttributionMode | null> {
   await connection();
@@ -90,7 +101,7 @@ export async function getProjectFilterAttribution(
     ...filters,
     from: filters.from ?? startOfUtcMonth(),
   };
-  return attributionModeFromHasIngest(hasIngestInScope(scoped));
+  return attributionModeFromHasIngest(hasIngestInScope(organizationId, scoped));
 }
 
 /**
@@ -98,7 +109,7 @@ export async function getProjectFilterAttribution(
  * Do not compare these 1:1 to Explore → By project under hybrid attribution:
  * project totals prefer ingest and drop sync once ingest exists for that project.
  */
-export async function getOverviewMetrics() {
+export async function getOverviewMetrics(organizationId: string) {
   await connection();
   const now = new Date();
   const mtdStart = startOfUtcMonth(now);
@@ -110,7 +121,12 @@ export async function getOverviewMetrics() {
       events: sql<number>`count(*)`,
     })
     .from(usageEvents)
-    .where(gte(usageEvents.occurredAt, mtdStart))
+    .where(
+      and(
+        eq(usageEvents.organizationId, organizationId),
+        gte(usageEvents.occurredAt, mtdStart),
+      ),
+    )
     .get();
 
   const week = db
@@ -118,7 +134,12 @@ export async function getOverviewMetrics() {
       total: sql<number>`coalesce(sum(${usageEvents.costUsd}), 0)`,
     })
     .from(usageEvents)
-    .where(gte(usageEvents.occurredAt, last7))
+    .where(
+      and(
+        eq(usageEvents.organizationId, organizationId),
+        gte(usageEvents.occurredAt, last7),
+      ),
+    )
     .get();
 
   const dayOfMonth = now.getUTCDate();
@@ -143,9 +164,12 @@ function daysInUtcMonth(d: Date): number {
   ).getUTCDate();
 }
 
-export async function getSpendByProvider(filters: SpendFilters = {}) {
+export async function getSpendByProvider(
+  organizationId: string,
+  filters: SpendFilters = {},
+) {
   await connection();
-  const where = filterClauseHybridForProjectFilter({
+  const where = filterClauseHybridForProjectFilter(organizationId, {
     ...filters,
     from: filters.from ?? startOfUtcMonth(),
   });
@@ -172,6 +196,7 @@ export async function getSpendByProvider(filters: SpendFilters = {}) {
  * ingest rows if that project has any ingest in the window, else sync only.
  */
 export async function getSpendByProject(
+  organizationId: string,
   filters: SpendFilters = {},
 ): Promise<ProjectSpendRow[]> {
   await connection();
@@ -179,7 +204,7 @@ export async function getSpendByProject(
     ...filters,
     from: filters.from ?? startOfUtcMonth(),
   };
-  const base = filterClause(scoped);
+  const base = filterClause(organizationId, scoped);
 
   const ingestWhere = base
     ? and(base, ingestSourceClause())
@@ -249,9 +274,12 @@ export async function getSpendByProject(
   return merged.sort((a, b) => b.total - a.total);
 }
 
-export async function getSpendByModel(filters: SpendFilters = {}) {
+export async function getSpendByModel(
+  organizationId: string,
+  filters: SpendFilters = {},
+) {
   await connection();
-  const where = filterClauseHybridForProjectFilter({
+  const where = filterClauseHybridForProjectFilter(organizationId, {
     ...filters,
     from: filters.from ?? startOfUtcMonth(),
   });
@@ -274,14 +302,22 @@ export async function getSpendByModel(filters: SpendFilters = {}) {
     }));
 }
 
-export async function getDailySpend(filters: SpendFilters = {}, days = 30) {
+export async function getDailySpend(
+  organizationId: string,
+  filters: SpendFilters = {},
+  days = 30,
+) {
   await connection();
 
   // Explicit [from, to) range (month navigator) fills every UTC day in range.
   if (filters.from && filters.to) {
     const from = filters.from;
     const to = filters.to;
-    const where = filterClauseHybridForProjectFilter({ ...filters, from, to });
+    const where = filterClauseHybridForProjectFilter(organizationId, {
+      ...filters,
+      from,
+      to,
+    });
     const rows = db
       .select({
         day: sql<string>`strftime('%Y-%m-%d', ${usageEvents.occurredAt} / 1000, 'unixepoch')`,
@@ -311,7 +347,10 @@ export async function getDailySpend(filters: SpendFilters = {}, days = 30) {
   }
 
   const from = filters.from ?? daysAgoUtc(days - 1);
-  const where = filterClauseHybridForProjectFilter({ ...filters, from });
+  const where = filterClauseHybridForProjectFilter(organizationId, {
+    ...filters,
+    from,
+  });
   const rows = db
     .select({
       day: sql<string>`strftime('%Y-%m-%d', ${usageEvents.occurredAt} / 1000, 'unixepoch')`,
@@ -337,11 +376,15 @@ export async function getDailySpend(filters: SpendFilters = {}, days = 30) {
   return series;
 }
 
-export async function getLatestBalances() {
+export async function getLatestBalances(organizationId: string) {
   await connection();
-  const providerRows = db.select().from(providers).all();
+  const providerRows = db
+    .select()
+    .from(providers)
+    .where(eq(providers.organizationId, organizationId))
+    .all();
   return providerRows.map((p) => {
-    const effective = getEffectiveBalance(p.id);
+    const effective = getEffectiveBalance(p.id, organizationId);
     return {
       providerId: p.id,
       slug: p.slug,
@@ -362,31 +405,39 @@ export async function getLatestBalances() {
   });
 }
 
-export async function getFilterOptions() {
+export async function getFilterOptions(organizationId: string) {
   await connection();
+  const orgWhere = eq(usageEvents.organizationId, organizationId);
   const providerList = db
     .selectDistinct({ provider: usageEvents.provider })
     .from(usageEvents)
+    .where(orgWhere)
     .all()
     .map((r) => r.provider);
   const projectList = db
     .selectDistinct({ project: usageEvents.tagProject })
     .from(usageEvents)
+    .where(orgWhere)
     .all()
     .map((r) => r.project)
     .filter((p): p is string => Boolean(p));
   const modelList = db
     .selectDistinct({ model: usageEvents.model })
     .from(usageEvents)
+    .where(orgWhere)
     .all()
     .map((r) => r.model)
     .filter((m): m is string => Boolean(m));
   return { providers: providerList, projects: projectList, models: modelList };
 }
 
-export async function getRecentEvents(limit = 25, filters: SpendFilters = {}) {
+export async function getRecentEvents(
+  organizationId: string,
+  limit = 25,
+  filters: SpendFilters = {},
+) {
   await connection();
-  const where = filterClauseHybridForProjectFilter(filters);
+  const where = filterClauseHybridForProjectFilter(organizationId, filters);
   return db
     .select()
     .from(usageEvents)

@@ -12,6 +12,9 @@ export async function POST(req: Request) {
   });
 }
 
-export async function GET() {
-  return handleProviderStatus(() => listKeyedProviders(JINA_SLUG));
+export async function GET(req: Request) {
+  return handleProviderStatus(
+    (organizationId) => listKeyedProviders(JINA_SLUG, organizationId),
+    req,
+  );
 }

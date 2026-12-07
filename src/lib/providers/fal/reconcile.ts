@@ -32,9 +32,12 @@ export type ReconcileFalIngestCostsResult = {
 export type ReconcileFalIngestCostsOptions = {
   /** Limit sync side to this Fal connection (recommended after per-key sync). */
   providerId?: number;
+  /** Limit reconcile to a single organization (matches never cross orgs either way). */
+  organizationId?: string;
 };
 
 type BillingCost = {
+  organizationId: string;
   costUsd: number;
   units: number | null;
   providerId: number | null;
@@ -42,6 +45,7 @@ type BillingCost = {
 
 type IngestRow = {
   id: number;
+  organizationId: string;
   externalId: string | null;
   costUsd: number;
   units: number | null;
@@ -50,9 +54,9 @@ type IngestRow = {
 
 /**
  * Copy Fal billing sync costUsd onto matching middleware/CLI ingest rows
- * by request id. Idempotent — safe after every Fal sync.
+ * by request id within the same organization. Idempotent — safe after every Fal sync.
  *
- * Match: ingest.externalId (raw request id) ↔ sync fal:{providerId}:billing:{requestId}
+ * Match: (organizationId, ingest.externalId) ↔ (organizationId, sync fal:{providerId}:billing:{requestId})
  */
 export function reconcileFalIngestCosts(
   opts: ReconcileFalIngestCostsOptions = {},
@@ -63,11 +67,15 @@ export function reconcileFalIngestCosts(
     opts.providerId != null
       ? eq(usageEvents.providerId, opts.providerId)
       : undefined,
+    opts.organizationId
+      ? eq(usageEvents.organizationId, opts.organizationId)
+      : undefined,
   );
 
   const syncRows = db
     .select({
       id: usageEvents.id,
+      organizationId: usageEvents.organizationId,
       externalId: usageEvents.externalId,
       costUsd: usageEvents.costUsd,
       units: usageEvents.units,
@@ -77,7 +85,7 @@ export function reconcileFalIngestCosts(
     .where(syncWhere)
     .all();
 
-  const billingByRequestId = new Map<string, BillingCost>();
+  const billingByKey = new Map<string, BillingCost>();
   let skippedSync = 0;
 
   for (const row of syncRows) {
@@ -91,8 +99,10 @@ export function reconcileFalIngestCosts(
       skippedSync += 1;
       continue;
     }
-    if (billingByRequestId.has(requestId)) continue;
-    billingByRequestId.set(requestId, {
+    const key = `${row.organizationId}:${requestId}`;
+    if (billingByKey.has(key)) continue;
+    billingByKey.set(key, {
+      organizationId: row.organizationId,
       costUsd,
       units: row.units != null ? Number(row.units) : null,
       providerId:
@@ -100,44 +110,53 @@ export function reconcileFalIngestCosts(
     });
   }
 
+  const ingestWhere = and(
+    eq(usageEvents.provider, FAL_SLUG),
+    ingestSourceClause(),
+    opts.organizationId
+      ? eq(usageEvents.organizationId, opts.organizationId)
+      : undefined,
+  );
+
   const ingestRows = db
     .select({
       id: usageEvents.id,
+      organizationId: usageEvents.organizationId,
       externalId: usageEvents.externalId,
       costUsd: usageEvents.costUsd,
       units: usageEvents.units,
       providerId: usageEvents.providerId,
     })
     .from(usageEvents)
-    .where(and(eq(usageEvents.provider, FAL_SLUG), ingestSourceClause()))
+    .where(ingestWhere)
     .all();
 
-  const ingestByRequestId = new Map<string, IngestRow[]>();
+  const ingestByKey = new Map<string, IngestRow[]>();
   for (const row of ingestRows) {
     const requestId = falRequestIdFromIngestExternalId(row.externalId);
     if (!requestId) continue;
-    const list = ingestByRequestId.get(requestId) ?? [];
+    const key = `${row.organizationId}:${requestId}`;
+    const list = ingestByKey.get(key) ?? [];
     list.push(row);
-    ingestByRequestId.set(requestId, list);
+    ingestByKey.set(key, list);
   }
 
   let matched = 0;
   let updated = 0;
   let unmatchedSync = 0;
 
-  for (const [requestId, billing] of billingByRequestId) {
-    const candidates = (ingestByRequestId.get(requestId) ?? []).filter(
-      (row) => {
-        if (
-          billing.providerId != null &&
-          row.providerId != null &&
-          billing.providerId !== row.providerId
-        ) {
-          return false;
-        }
-        return true;
-      },
-    );
+  for (const [key, billing] of billingByKey) {
+    const candidates = (ingestByKey.get(key) ?? []).filter((row) => {
+      if (row.organizationId !== billing.organizationId) return false;
+      if (
+        billing.providerId != null &&
+        row.providerId != null &&
+        billing.providerId !== row.providerId
+      ) {
+        return false;
+      }
+      return true;
+    });
 
     if (candidates.length === 0) {
       unmatchedSync += 1;
@@ -164,7 +183,12 @@ export function reconcileFalIngestCosts(
             ? { units: billing.units }
             : {}),
         })
-        .where(eq(usageEvents.id, row.id))
+        .where(
+          and(
+            eq(usageEvents.id, row.id),
+            eq(usageEvents.organizationId, billing.organizationId),
+          ),
+        )
         .run();
       updated += 1;
     }
@@ -183,7 +207,7 @@ export function reconcileFalIngestCosts(
  * Fal middleware/CLI ingest rows still at $0 with units — pending billing reconcile.
  * Used for a quiet Explore hint; money health still includes sync.
  */
-export function countPendingFalIngestBilling(): number {
+export function countPendingFalIngestBilling(organizationId: string): number {
   const row = db
     .select({
       n: sql<number>`count(*)`,
@@ -191,6 +215,7 @@ export function countPendingFalIngestBilling(): number {
     .from(usageEvents)
     .where(
       and(
+        eq(usageEvents.organizationId, organizationId),
         eq(usageEvents.provider, FAL_SLUG),
         ingestSourceClause(),
         excludeSmokeClause(),

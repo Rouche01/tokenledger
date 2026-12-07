@@ -36,6 +36,7 @@ const NOTE =
  */
 export async function syncReplicateProvider(
   providerId: number,
+  organizationId?: string,
 ): Promise<ReplicateSyncResult> {
   const provider = db
     .select()
@@ -43,7 +44,11 @@ export async function syncReplicateProvider(
     .where(eq(providers.id, providerId))
     .get();
 
-  if (!provider || provider.slug !== REPLICATE_SLUG) {
+  if (
+    !provider ||
+    provider.slug !== REPLICATE_SLUG ||
+    (organizationId && provider.organizationId !== organizationId)
+  ) {
     throw new Error(`Replicate provider ${providerId} not found`);
   }
   if (!provider.encryptedApiKey) {
@@ -58,7 +63,7 @@ export async function syncReplicateProvider(
       typeof account.username === "string" && account.username.trim()
         ? account.username.trim()
         : null;
-    recordBalance(provider.id, null);
+    recordBalance(provider.id, null, "api", provider.organizationId);
     markSyncOk(provider.id, {
       mode: "key_check_only",
       note: NOTE,
@@ -81,12 +86,14 @@ export async function syncReplicateProvider(
 }
 
 export function upsertReplicateConnection(input: {
+  organizationId: string;
   encryptedApiKey: string;
   keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
   return upsertProviderConnection({
+    organizationId: input.organizationId,
     slug: REPLICATE_SLUG,
     displayName: input.displayName ?? "Replicate",
     encryptedApiKey: input.encryptedApiKey,
@@ -95,18 +102,18 @@ export function upsertReplicateConnection(input: {
   });
 }
 
-export async function syncAllReplicateProviders(): Promise<
-  ReplicateSyncResult[]
-> {
+export async function syncAllReplicateProviders(
+  organizationId?: string,
+): Promise<ReplicateSyncResult[]> {
   const results: ReplicateSyncResult[] = [];
-  for (const row of listKeyedProviders(REPLICATE_SLUG)) {
-    results.push(await syncReplicateProvider(row.id));
+  for (const row of listKeyedProviders(REPLICATE_SLUG, organizationId)) {
+    results.push(await syncReplicateProvider(row.id, row.organizationId));
   }
   return results;
 }
 
-export function getPrimaryReplicateProvider() {
-  return getPrimaryProvider(REPLICATE_SLUG);
+export function getPrimaryReplicateProvider(organizationId?: string) {
+  return getPrimaryProvider(REPLICATE_SLUG, organizationId);
 }
 
 export { ReplicateApiError };

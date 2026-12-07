@@ -7,6 +7,10 @@
  *
  *   OPENROUTER_API_KEY=sk-or-... npm run sync:openrouter -- --from-env
  */
+import {
+  getDefaultOrganizationId,
+  resolveOrganizationIdBySlug,
+} from "../src/lib/auth/org";
 import { encryptSecret } from "../src/lib/crypto";
 import {
   getPrimaryOpenRouterProvider,
@@ -27,7 +31,11 @@ function arg(name: string): string | undefined {
 async function main() {
   const fromEnv = hasFlag("--from-env");
   const envKey = process.env.OPENROUTER_API_KEY?.trim();
-  const provider = getPrimaryOpenRouterProvider();
+  const orgSlug = arg("--org");
+  const organizationId = orgSlug
+    ? resolveOrganizationIdBySlug(orgSlug)
+    : getDefaultOrganizationId();
+  const provider = getPrimaryOpenRouterProvider(organizationId);
   const keyLabel =
     arg("--key-label") ??
     process.env.TOKENLEDGER_DEFAULT_PROJECT ??
@@ -42,6 +50,7 @@ async function main() {
       return;
     }
     const row = upsertOpenRouterConnection({
+      organizationId,
       encryptedApiKey: encryptSecret(envKey),
       keyLabel,
       defaultTags: {
@@ -79,7 +88,7 @@ async function main() {
     );
   }
 
-  const results = await syncAllOpenRouterProviders();
+  const results = await syncAllOpenRouterProviders(organizationId);
   console.log(JSON.stringify(results, null, 2));
 }
 

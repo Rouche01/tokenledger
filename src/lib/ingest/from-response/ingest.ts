@@ -12,6 +12,7 @@ import {
 import type { CallSiteMeta } from "./types";
 
 export type IngestFromResponseInput = {
+  organizationId?: string | null;
   adapter: ResponseAdapter;
   response: unknown;
   meta: CallSiteMeta;
@@ -32,5 +33,8 @@ export function ingestFromResponse(
     input.meta,
     input.kind ?? DEFAULT_RESPONSE_KIND,
   );
-  return ingestEvent(event);
+  return ingestEvent({
+    ...event,
+    organizationId: input.organizationId ?? undefined,
+  });
 }

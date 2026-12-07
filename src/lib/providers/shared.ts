@@ -39,6 +39,7 @@ export function normalizeKeyLabel(label: string | null | undefined): string {
 }
 
 export function upsertUsageEvent(row: {
+  organizationId: string;
   providerSlug: string;
   providerId?: number | null;
   model: string | null;
@@ -59,6 +60,7 @@ export function upsertUsageEvent(row: {
   const providerId = row.providerId ?? null;
   db.insert(usageEvents)
     .values({
+      organizationId: row.organizationId,
       providerId,
       provider: row.providerSlug,
       model: row.model,
@@ -73,7 +75,11 @@ export function upsertUsageEvent(row: {
       ...hot,
     })
     .onConflictDoUpdate({
-      target: [usageEvents.provider, usageEvents.externalId],
+      target: [
+        usageEvents.organizationId,
+        usageEvents.provider,
+        usageEvents.externalId,
+      ],
       set: {
         model: row.model,
         costUsd: row.costUsd,
@@ -90,31 +96,63 @@ export function upsertUsageEvent(row: {
     .run();
 }
 
-export function listProviders(slug: string) {
+export function listProviders(slug: string, organizationId?: string) {
+  const where = organizationId
+    ? and(eq(providers.organizationId, organizationId), eq(providers.slug, slug))
+    : eq(providers.slug, slug);
   return db
     .select()
     .from(providers)
-    .where(eq(providers.slug, slug))
+    .where(where)
     .all()
     .sort((a, b) => a.keyLabel.localeCompare(b.keyLabel) || a.id - b.id);
 }
 
-export function listKeyedProviders(slug: string) {
-  return listProviders(slug).filter((p) => Boolean(p.encryptedApiKey));
+export function listKeyedProviders(slug: string, organizationId?: string) {
+  return listProviders(slug, organizationId).filter((p) =>
+    Boolean(p.encryptedApiKey),
+  );
 }
 
-export function getProviderBySlugLabel(slug: string, keyLabel?: string | null) {
+export function getProviderBySlugLabel(
+  organizationId: string,
+  slug: string,
+  keyLabel?: string | null,
+) {
   const label = normalizeKeyLabel(keyLabel);
   return db
     .select()
     .from(providers)
-    .where(and(eq(providers.slug, slug), eq(providers.keyLabel, label)))
+    .where(
+      and(
+        eq(providers.organizationId, organizationId),
+        eq(providers.slug, slug),
+        eq(providers.keyLabel, label),
+      ),
+    )
+    .get();
+}
+
+export function getProviderForOrg(
+  providerId: number,
+  organizationId: string,
+  slug?: string,
+) {
+  const parts = [
+    eq(providers.id, providerId),
+    eq(providers.organizationId, organizationId),
+  ];
+  if (slug) parts.push(eq(providers.slug, slug));
+  return db
+    .select()
+    .from(providers)
+    .where(and(...parts))
     .get();
 }
 
 /** Prefer unlabeled key, else newest with a key — for status/compat only. */
-export function getPrimaryProvider(slug: string) {
-  const rows = listProviders(slug);
+export function getPrimaryProvider(slug: string, organizationId?: string) {
+  const rows = listProviders(slug, organizationId);
   if (rows.length === 0) return undefined;
 
   const emptyLabel = rows.find((r) => r.keyLabel === "" && r.encryptedApiKey);
@@ -129,10 +167,11 @@ export function getPrimaryProvider(slug: string) {
 }
 
 /**
- * Upsert a connection identified by (slug, keyLabel).
+ * Upsert a connection identified by (organizationId, slug, keyLabel).
  * Does **not** delete sibling keys for the same slug.
  */
 export function upsertProviderConnection(input: {
+  organizationId: string;
   slug: string;
   displayName: string;
   encryptedApiKey: string;
@@ -150,7 +189,11 @@ export function upsertProviderConnection(input: {
     ...(keyLabel ? { project: keyLabel } : { project: "jobsync" }),
   };
 
-  const existing = getProviderBySlugLabel(input.slug, keyLabel);
+  const existing = getProviderBySlugLabel(
+    input.organizationId,
+    input.slug,
+    keyLabel,
+  );
 
   if (existing) {
     db.update(providers)
@@ -163,7 +206,12 @@ export function upsertProviderConnection(input: {
         lastSyncMetaJson: null,
         updatedAt: now,
       })
-      .where(eq(providers.id, existing.id))
+      .where(
+        and(
+          eq(providers.id, existing.id),
+          eq(providers.organizationId, input.organizationId),
+        ),
+      )
       .run();
     return db.select().from(providers).where(eq(providers.id, existing.id)).get()!;
   }
@@ -171,6 +219,7 @@ export function upsertProviderConnection(input: {
   return db
     .insert(providers)
     .values({
+      organizationId: input.organizationId,
       slug: input.slug,
       displayName: input.displayName,
       encryptedApiKey: input.encryptedApiKey,

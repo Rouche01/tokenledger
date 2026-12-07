@@ -15,6 +15,9 @@ export async function POST(req: Request) {
   });
 }
 
-export async function GET() {
-  return handleProviderStatus(() => listKeyedProviders(OPENAI_SLUG));
+export async function GET(req: Request) {
+  return handleProviderStatus(
+    (organizationId) => listKeyedProviders(OPENAI_SLUG, organizationId),
+    req,
+  );
 }

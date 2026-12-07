@@ -3,6 +3,7 @@ import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   balances,
+  providers,
   usageEvents,
   type BalanceSource,
 } from "@/db/schema";
@@ -20,35 +21,67 @@ export type EffectiveBalance = {
   observedAt: Date | null;
 };
 
-function latestBalanceRow(providerId: number) {
+function resolveProviderOrganizationId(
+  providerId: number,
+  organizationId?: string,
+): string {
+  if (organizationId) return organizationId;
+  const row = db
+    .select({ organizationId: providers.organizationId })
+    .from(providers)
+    .where(eq(providers.id, providerId))
+    .limit(1)
+    .get();
+  if (!row) {
+    throw new Error(`Provider ${providerId} not found`);
+  }
+  return row.organizationId;
+}
+
+function latestBalanceRow(providerId: number, organizationId?: string) {
+  const where = organizationId
+    ? and(
+        eq(balances.providerId, providerId),
+        eq(balances.organizationId, organizationId),
+      )
+    : eq(balances.providerId, providerId);
   return db
     .select()
     .from(balances)
-    .where(eq(balances.providerId, providerId))
+    .where(where)
     .orderBy(desc(balances.observedAt), desc(balances.id))
     .limit(1)
     .get();
 }
 
-function spendSince(providerId: number, after: Date): number {
+function spendSince(
+  providerId: number,
+  after: Date,
+  organizationId?: string,
+): number {
+  const parts = [
+    eq(usageEvents.providerId, providerId),
+    gt(usageEvents.occurredAt, after),
+  ];
+  if (organizationId) {
+    parts.push(eq(usageEvents.organizationId, organizationId));
+  }
   const row = db
     .select({
       total: sql<number>`coalesce(sum(${usageEvents.costUsd}), 0)`,
     })
     .from(usageEvents)
-    .where(
-      and(
-        eq(usageEvents.providerId, providerId),
-        gt(usageEvents.occurredAt, after),
-      ),
-    )
+    .where(and(...parts))
     .get();
   return Number(row?.total ?? 0);
 }
 
 /** Effective prepaid balance for Overview / Connections / alerts. */
-export function getEffectiveBalance(providerId: number): EffectiveBalance {
-  const bal = latestBalanceRow(providerId);
+export function getEffectiveBalance(
+  providerId: number,
+  organizationId?: string,
+): EffectiveBalance {
+  const bal = latestBalanceRow(providerId, organizationId);
   if (!bal || bal.balanceUsd == null) {
     return {
       balanceUsd: null,
@@ -72,7 +105,7 @@ export function getEffectiveBalance(providerId: number): EffectiveBalance {
     };
   }
 
-  const spent = spendSince(providerId, bal.observedAt);
+  const spent = spendSince(providerId, bal.observedAt, bal.organizationId);
   return {
     balanceUsd: bal.balanceUsd - spent,
     balanceSource: "manual",
@@ -91,9 +124,11 @@ export function recordBalance(
   providerId: number,
   balanceUsd: number | null,
   source: BalanceSource = "api",
+  organizationId?: string,
 ) {
+  const orgId = resolveProviderOrganizationId(providerId, organizationId);
   if (source === "api" && balanceUsd == null) {
-    const latest = latestBalanceRow(providerId);
+    const latest = latestBalanceRow(providerId, orgId);
     if (latest?.source === "manual" && latest.balanceUsd != null) {
       return;
     }
@@ -102,6 +137,7 @@ export function recordBalance(
   const now = new Date();
   db.insert(balances)
     .values({
+      organizationId: orgId,
       providerId,
       balanceUsd,
       balanceRaw: balanceUsd,
@@ -113,18 +149,27 @@ export function recordBalance(
 }
 
 /** Absolute Console reading → new manual seed at now. */
-export function recordManualBalance(providerId: number, balanceUsd: number) {
+export function recordManualBalance(
+  providerId: number,
+  balanceUsd: number,
+  organizationId?: string,
+) {
   if (!Number.isFinite(balanceUsd) || balanceUsd < 0) {
     throw new Error("balanceUsd must be a non-negative number");
   }
-  recordBalance(providerId, balanceUsd, "manual");
+  recordBalance(providerId, balanceUsd, "manual", organizationId);
 }
 
 /** After buying credits in Console: new seed = current effective + amount. */
-export function recordManualTopUp(providerId: number, amountUsd: number) {
+export function recordManualTopUp(
+  providerId: number,
+  amountUsd: number,
+  organizationId?: string,
+) {
   if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
     throw new Error("amountUsd must be a positive number");
   }
-  const current = getEffectiveBalance(providerId).balanceUsd ?? 0;
-  recordManualBalance(providerId, current + amountUsd);
+  const orgId = resolveProviderOrganizationId(providerId, organizationId);
+  const current = getEffectiveBalance(providerId, orgId).balanceUsd ?? 0;
+  recordManualBalance(providerId, current + amountUsd, orgId);
 }

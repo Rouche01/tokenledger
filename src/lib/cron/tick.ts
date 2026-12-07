@@ -24,6 +24,8 @@ const PROVIDER_SYNCS = [
 export type CronTickOptions = {
   /** When false, skip alert evaluation (dashboard Sync). Default true. */
   alerts?: boolean;
+  /** Limit sync & alerts to a single organization (dashboard Sync button). */
+  organizationId?: string;
 };
 
 export type CronTickResult = {
@@ -34,10 +36,10 @@ export type CronTickResult = {
 };
 
 /**
- * Sync every keyed provider connection, then optionally run alert checks.
+ * Sync every keyed provider connection (optionally scoped to one org), then
+ * optionally run alert checks.
  * Used by POST /api/cron/sync, POST /api/sync/all, and CLI cron:tick.
  * Holds a cross-process sync lock so CLI and Next do not interleave writers.
- * Org-aware iteration is deferred until organizationId exists on providers.
  */
 export async function runCronTick(
   opts: CronTickOptions = {},
@@ -49,7 +51,7 @@ export async function runCronTick(
 
     for (const [name, fn] of PROVIDER_SYNCS) {
       try {
-        sync[name] = await fn();
+        sync[name] = await fn(opts.organizationId);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         errors.push(`${name}: ${message}`);
@@ -60,7 +62,9 @@ export async function runCronTick(
     let alerts: unknown | null = null;
     if (runAlerts) {
       try {
-        alerts = await runAlertChecks();
+        alerts = await runAlertChecks({
+          organizationId: opts.organizationId,
+        });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         errors.push(`alerts: ${message}`);

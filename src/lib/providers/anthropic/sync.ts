@@ -67,6 +67,7 @@ function costExternalId(
 
 export async function syncAnthropicProvider(
   providerId: number,
+  organizationId?: string,
 ): Promise<AnthropicSyncResult> {
   const provider = db
     .select()
@@ -74,7 +75,11 @@ export async function syncAnthropicProvider(
     .where(eq(providers.id, providerId))
     .get();
 
-  if (!provider || provider.slug !== ANTHROPIC_SLUG) {
+  if (
+    !provider ||
+    provider.slug !== ANTHROPIC_SLUG ||
+    (organizationId && provider.organizationId !== organizationId)
+  ) {
     throw new Error(`Anthropic provider ${providerId} not found`);
   }
   if (!provider.encryptedApiKey) {
@@ -114,6 +119,7 @@ export async function syncAnthropicProvider(
         if (costUsd === 0) continue;
         const model = modelFromResult(row);
         upsertUsageEvent({
+          organizationId: provider.organizationId,
           providerSlug: ANTHROPIC_SLUG,
           providerId: provider.id,
           model,
@@ -134,7 +140,7 @@ export async function syncAnthropicProvider(
       }
     }
 
-    recordBalance(provider.id, null);
+    recordBalance(provider.id, null, "api", provider.organizationId);
     markSyncOk(provider.id, {
       costRows,
       daysSynced: days.size,
@@ -156,12 +162,14 @@ export async function syncAnthropicProvider(
 }
 
 export function upsertAnthropicConnection(input: {
+  organizationId: string;
   encryptedApiKey: string;
   keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
   return upsertProviderConnection({
+    organizationId: input.organizationId,
     slug: ANTHROPIC_SLUG,
     displayName: input.displayName ?? "Anthropic",
     encryptedApiKey: input.encryptedApiKey,
@@ -170,16 +178,18 @@ export function upsertAnthropicConnection(input: {
   });
 }
 
-export async function syncAllAnthropicProviders(): Promise<AnthropicSyncResult[]> {
+export async function syncAllAnthropicProviders(
+  organizationId?: string,
+): Promise<AnthropicSyncResult[]> {
   const results: AnthropicSyncResult[] = [];
-  for (const row of listKeyedProviders(ANTHROPIC_SLUG)) {
-    results.push(await syncAnthropicProvider(row.id));
+  for (const row of listKeyedProviders(ANTHROPIC_SLUG, organizationId)) {
+    results.push(await syncAnthropicProvider(row.id, row.organizationId));
   }
   return results;
 }
 
-export function getPrimaryAnthropicProvider() {
-  return getPrimaryProvider(ANTHROPIC_SLUG);
+export function getPrimaryAnthropicProvider(organizationId?: string) {
+  return getPrimaryProvider(ANTHROPIC_SLUG, organizationId);
 }
 
 export { AnthropicApiError };

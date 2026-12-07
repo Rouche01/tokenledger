@@ -38,6 +38,7 @@ const NOTE =
  */
 export async function syncDeepSeekProvider(
   providerId: number,
+  organizationId?: string,
 ): Promise<DeepSeekSyncResult> {
   const provider = db
     .select()
@@ -45,7 +46,11 @@ export async function syncDeepSeekProvider(
     .where(eq(providers.id, providerId))
     .get();
 
-  if (!provider || provider.slug !== DEEPSEEK_SLUG) {
+  if (
+    !provider ||
+    provider.slug !== DEEPSEEK_SLUG ||
+    (organizationId && provider.organizationId !== organizationId)
+  ) {
     throw new Error(`DeepSeek provider ${providerId} not found`);
   }
   if (!provider.encryptedApiKey) {
@@ -57,7 +62,7 @@ export async function syncDeepSeekProvider(
   try {
     const { balanceUsd, isAvailable, currencies } =
       await fetchDeepSeekBalance(apiKey);
-    recordBalance(provider.id, balanceUsd);
+    recordBalance(provider.id, balanceUsd, "api", provider.organizationId);
     markSyncOk(provider.id, {
       mode: "balance_only",
       note: NOTE,
@@ -83,12 +88,14 @@ export async function syncDeepSeekProvider(
 }
 
 export function upsertDeepSeekConnection(input: {
+  organizationId: string;
   encryptedApiKey: string;
   keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
   return upsertProviderConnection({
+    organizationId: input.organizationId,
     slug: DEEPSEEK_SLUG,
     displayName: input.displayName ?? "DeepSeek",
     encryptedApiKey: input.encryptedApiKey,
@@ -97,18 +104,18 @@ export function upsertDeepSeekConnection(input: {
   });
 }
 
-export async function syncAllDeepSeekProviders(): Promise<
-  DeepSeekSyncResult[]
-> {
+export async function syncAllDeepSeekProviders(
+  organizationId?: string,
+): Promise<DeepSeekSyncResult[]> {
   const results: DeepSeekSyncResult[] = [];
-  for (const row of listKeyedProviders(DEEPSEEK_SLUG)) {
-    results.push(await syncDeepSeekProvider(row.id));
+  for (const row of listKeyedProviders(DEEPSEEK_SLUG, organizationId)) {
+    results.push(await syncDeepSeekProvider(row.id, row.organizationId));
   }
   return results;
 }
 
-export function getPrimaryDeepSeekProvider() {
-  return getPrimaryProvider(DEEPSEEK_SLUG);
+export function getPrimaryDeepSeekProvider(organizationId?: string) {
+  return getPrimaryProvider(DEEPSEEK_SLUG, organizationId);
 }
 
 export { DeepSeekApiError };

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 
 import { getLatestBalances } from "@/lib/analytics/spend";
+import { requireActiveOrgForPage } from "@/lib/auth/org";
 import { formatUsd } from "@/lib/money";
 
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +41,8 @@ const PLACEHOLDERS: Record<string, string> = {
 };
 
 export async function ConnectionsView() {
-  const balances = await getLatestBalances();
+  const { organizationId } = await requireActiveOrgForPage();
+  const balances = await getLatestBalances(organizationId);
   const connected = balances.filter((b) => b.hasKey);
   const bySlug = (slug: string) => connected.filter((b) => b.slug === slug);
 

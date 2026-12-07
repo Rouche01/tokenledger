@@ -118,6 +118,7 @@ function sortRollups(rows: ActivityRollupRow[]): ActivityRollupRow[] {
  * `limit` is how many grouped rows to return (Load more grows this).
  */
 export async function getRecentActivity(
+  organizationId: string,
   groupBy: ActivityGroupBy = "model-day",
   limit?: number,
   filters: SpendFilters = {},
@@ -125,7 +126,7 @@ export async function getRecentActivity(
   await connection();
   const pageSize = activityPageSize(groupBy);
   const take = Math.max(pageSize, limit ?? pageSize);
-  const where = filterClauseHybridForProjectFilter(filters);
+  const where = filterClauseHybridForProjectFilter(organizationId, filters);
 
   // Period-scoped Overview: load matching events so totals stay accurate.
   const events = db

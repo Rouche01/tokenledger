@@ -17,6 +17,7 @@ import {
   getSpendByProject,
   getSpendByProvider,
 } from "@/lib/analytics/spend";
+import { requireActiveOrgForPage } from "@/lib/auth/org";
 import { parseMonthParam } from "@/lib/dates";
 import { formatUsd, formatUsdCompact } from "@/lib/money";
 import { countPendingFalIngestBilling } from "@/lib/providers/fal/reconcile";
@@ -61,6 +62,7 @@ export async function OverviewPanel({
 }) {
   const sp = await searchParams;
   await connection();
+  const { organizationId } = await requireActiveOrgForPage();
   const period = parseMonthParam(sp.month);
   const filters = {
     provider: sp.provider || undefined,
@@ -85,16 +87,16 @@ export async function OverviewPanel({
     projectFilterAttribution,
     pendingFalBilling,
   ] = await Promise.all([
-    getOverviewMetrics(),
-    getSpendByProvider(filters),
-    getSpendByProject(filters),
-    getSpendByModel(filters),
-    getDailySpend(filters),
-    getLatestBalances(),
-    getFilterOptions(),
-    getRecentActivity(groupBy, activityLimit, filters),
-    getProjectFilterAttribution(filters),
-    Promise.resolve(countPendingFalIngestBilling()),
+    getOverviewMetrics(organizationId),
+    getSpendByProvider(organizationId, filters),
+    getSpendByProject(organizationId, filters),
+    getSpendByModel(organizationId, filters),
+    getDailySpend(organizationId, filters),
+    getLatestBalances(organizationId),
+    getFilterOptions(organizationId),
+    getRecentActivity(organizationId, groupBy, activityLimit, filters),
+    getProjectFilterAttribution(organizationId, filters),
+    Promise.resolve(countPendingFalIngestBilling(organizationId)),
   ]);
 
   const connected = balances

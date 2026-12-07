@@ -9,6 +9,7 @@ import {
   type UsageTags,
 } from "@/db/schema";
 import { mergeTags } from "@/db/tags";
+import { getDefaultOrganizationId } from "@/lib/auth/org";
 import { upsertUsageEvent } from "@/lib/providers/shared";
 
 import {
@@ -18,6 +19,8 @@ import {
 import { estimateCostUsd } from "./pricing";
 
 export type IngestEventInput = {
+  /** Target organization; defaults to the personal org until P2 per-org secrets. */
+  organizationId?: string | null;
   provider: string;
   model?: string | null;
   costUsd?: number | null;
@@ -40,6 +43,7 @@ export type IngestEventInput = {
 };
 
 export type IngestEventResult = {
+  organizationId: string;
   provider: string;
   externalId: string;
   costUsd: number;
@@ -72,29 +76,57 @@ function ensureExternalId(
   return `ingest:${provider}:${hash}:${randomUUID().slice(0, 8)}`;
 }
 
-function findProvider(slug: string, keyLabel?: string | null) {
+function findProvider(
+  organizationId: string,
+  slug: string,
+  keyLabel?: string | null,
+) {
   const label = keyLabel ?? "";
   const exact = db
     .select()
     .from(providers)
-    .where(and(eq(providers.slug, slug), eq(providers.keyLabel, label)))
+    .where(
+      and(
+        eq(providers.organizationId, organizationId),
+        eq(providers.slug, slug),
+        eq(providers.keyLabel, label),
+      ),
+    )
     .get();
   if (exact) return exact;
   if (label !== "") {
     return db
       .select()
       .from(providers)
-      .where(and(eq(providers.slug, slug), eq(providers.keyLabel, "")))
+      .where(
+        and(
+          eq(providers.organizationId, organizationId),
+          eq(providers.slug, slug),
+          eq(providers.keyLabel, ""),
+        ),
+      )
       .get();
   }
-  return db.select().from(providers).where(eq(providers.slug, slug)).get();
+  return db
+    .select()
+    .from(providers)
+    .where(
+      and(
+        eq(providers.organizationId, organizationId),
+        eq(providers.slug, slug),
+      ),
+    )
+    .get();
 }
 
 export function ingestEvent(input: IngestEventInput): IngestEventResult {
   const provider = input.provider.trim().toLowerCase();
   if (!provider) throw new Error("provider is required");
 
-  const connection = findProvider(provider, input.keyLabel);
+  const organizationId =
+    input.organizationId?.trim() || getDefaultOrganizationId();
+
+  const connection = findProvider(organizationId, provider, input.keyLabel);
   const providerFallbackProject = PROVIDER_DEFAULT_PROJECT[provider];
 
   // Defaults → connection → presets → explicit fields → tags object (last wins)
@@ -164,6 +196,7 @@ export function ingestEvent(input: IngestEventInput): IngestEventResult {
   });
 
   upsertUsageEvent({
+    organizationId,
     providerSlug: provider,
     providerId: connection?.id ?? null,
     model,
@@ -178,6 +211,7 @@ export function ingestEvent(input: IngestEventInput): IngestEventResult {
   });
 
   return {
+    organizationId,
     provider,
     externalId,
     costUsd,

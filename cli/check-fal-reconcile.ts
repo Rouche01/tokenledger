@@ -7,6 +7,7 @@ import { and, eq, like } from "drizzle-orm";
 
 import { db } from "../src/db";
 import { usageEvents } from "../src/db/schema";
+import { getDefaultOrganizationId } from "../src/lib/auth/org";
 import {
   falBillingExternalId,
   falRequestIdFromIngestExternalId,
@@ -55,10 +56,12 @@ if (!falRequestIdsMatch(REQUEST_ID, falBillingExternalId(9, REQUEST_ID))) {
 
 const now = new Date();
 const syncExternalId = falBillingExternalId(9, REQUEST_ID);
+const organizationId = getDefaultOrganizationId();
 
 // providerId null — avoid FK to real connections; match still uses request id.
 db.insert(usageEvents)
   .values({
+    organizationId,
     provider: "fal",
     model: "fal-ai/nano-banana/edit",
     costUsd: 0.0398,
@@ -74,6 +77,7 @@ db.insert(usageEvents)
 
 db.insert(usageEvents)
   .values({
+    organizationId,
     provider: "fal",
     model: "fal-ai/nano-banana/edit",
     costUsd: 0,
@@ -94,12 +98,16 @@ db.insert(usageEvents)
   })
   .run();
 
-const first = reconcileFalIngestCosts();
+const first = reconcileFalIngestCosts({ organizationId });
 const ingest = db
   .select()
   .from(usageEvents)
   .where(
-    and(eq(usageEvents.provider, "fal"), eq(usageEvents.externalId, REQUEST_ID)),
+    and(
+      eq(usageEvents.organizationId, organizationId),
+      eq(usageEvents.provider, "fal"),
+      eq(usageEvents.externalId, REQUEST_ID),
+    ),
   )
   .get();
 
@@ -109,7 +117,7 @@ if (!ingest || Number(ingest.costUsd) !== 0.0398) {
   process.exit(1);
 }
 
-const second = reconcileFalIngestCosts();
+const second = reconcileFalIngestCosts({ organizationId });
 if (second.updated !== 0) {
   cleanup();
   console.error("expected second reconcile to be idempotent (updated=0)", second);

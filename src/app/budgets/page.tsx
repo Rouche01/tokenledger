@@ -2,13 +2,15 @@ import { Suspense } from "react";
 
 import { getBudgetStatus } from "@/lib/alerts/budgets";
 import { listAlertRulesPublic } from "@/lib/alerts/rules";
+import { requireActiveOrgForPage } from "@/lib/auth/org";
 
 import { BudgetsView } from "@/components/budgets/budgets-view";
 
 async function BudgetsBody() {
+  const { organizationId } = await requireActiveOrgForPage();
   const [budgetRows, alertRules] = await Promise.all([
-    getBudgetStatus(),
-    Promise.resolve(listAlertRulesPublic()),
+    getBudgetStatus(organizationId),
+    Promise.resolve(listAlertRulesPublic(organizationId)),
   ]);
   return <BudgetsView budgets={budgetRows} rules={alertRules} />;
 }

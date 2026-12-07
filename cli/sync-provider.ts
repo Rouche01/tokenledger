@@ -3,20 +3,28 @@
  *
  *   npm run sync:openai
  *   OPENAI_ADMIN_API_KEY=sk-... npm run sync:openai -- --from-env
+ *   npm run sync:openai -- --org personal
  */
+import {
+  getDefaultOrganizationId,
+  resolveOrganizationIdBySlug,
+} from "../src/lib/auth/org";
 import { encryptSecret } from "../src/lib/crypto";
 
 type ProviderCli = {
   slug: string;
   envKey: string;
   displayName: string;
-  getPrimary: () => { encryptedApiKey: string | null } | undefined;
+  getPrimary: (
+    organizationId?: string,
+  ) => { encryptedApiKey: string | null } | undefined;
   upsert: (input: {
+    organizationId: string;
     encryptedApiKey: string;
     keyLabel?: string;
     defaultTags?: { source: string; project: string };
   }) => { id: number; keyLabel: string };
-  syncAll: () => Promise<unknown[]>;
+  syncAll: (organizationId?: string) => Promise<unknown[]>;
 };
 
 function hasFlag(name: string): boolean {
@@ -32,7 +40,11 @@ function arg(name: string): string | undefined {
 export async function runProviderCli(cfg: ProviderCli) {
   const fromEnv = hasFlag("--from-env");
   const envKey = process.env[cfg.envKey]?.trim();
-  const provider = cfg.getPrimary();
+  const orgSlug = arg("--org");
+  const organizationId = orgSlug
+    ? resolveOrganizationIdBySlug(orgSlug)
+    : getDefaultOrganizationId();
+  const provider = cfg.getPrimary(organizationId);
   const keyLabel =
     arg("--key-label") ??
     process.env.TOKENLEDGER_DEFAULT_PROJECT ??
@@ -47,6 +59,7 @@ export async function runProviderCli(cfg: ProviderCli) {
       return;
     }
     const row = cfg.upsert({
+      organizationId,
       encryptedApiKey: encryptSecret(envKey),
       keyLabel,
       defaultTags: {
@@ -84,6 +97,6 @@ export async function runProviderCli(cfg: ProviderCli) {
     );
   }
 
-  const results = await cfg.syncAll();
+  const results = await cfg.syncAll(organizationId);
   console.log(JSON.stringify(results, null, 2));
 }

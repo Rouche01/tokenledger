@@ -43,6 +43,7 @@ function costExternalId(
 
 export async function syncOpenAIProvider(
   providerId: number,
+  organizationId?: string,
 ): Promise<OpenAISyncResult> {
   const provider = db
     .select()
@@ -50,7 +51,11 @@ export async function syncOpenAIProvider(
     .where(eq(providers.id, providerId))
     .get();
 
-  if (!provider || provider.slug !== OPENAI_SLUG) {
+  if (
+    !provider ||
+    provider.slug !== OPENAI_SLUG ||
+    (organizationId && provider.organizationId !== organizationId)
+  ) {
     throw new Error(`OpenAI provider ${providerId} not found`);
   }
   if (!provider.encryptedApiKey) {
@@ -81,6 +86,7 @@ export async function syncOpenAIProvider(
         if (!Number.isFinite(amount) || amount === 0) continue;
         const lineItem = row.line_item ?? "total";
         upsertUsageEvent({
+          organizationId: provider.organizationId,
           providerSlug: OPENAI_SLUG,
           providerId: provider.id,
           model: modelFromLineItem(lineItem),
@@ -95,7 +101,7 @@ export async function syncOpenAIProvider(
       }
     }
 
-    recordBalance(provider.id, null);
+    recordBalance(provider.id, null, "api", provider.organizationId);
     markSyncOk(provider.id, {
       costRows,
       daysSynced: days.size,
@@ -117,12 +123,14 @@ export async function syncOpenAIProvider(
 }
 
 export function upsertOpenAIConnection(input: {
+  organizationId: string;
   encryptedApiKey: string;
   keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
   return upsertProviderConnection({
+    organizationId: input.organizationId,
     slug: OPENAI_SLUG,
     displayName: input.displayName ?? "OpenAI",
     encryptedApiKey: input.encryptedApiKey,
@@ -131,16 +139,18 @@ export function upsertOpenAIConnection(input: {
   });
 }
 
-export async function syncAllOpenAIProviders(): Promise<OpenAISyncResult[]> {
+export async function syncAllOpenAIProviders(
+  organizationId?: string,
+): Promise<OpenAISyncResult[]> {
   const results: OpenAISyncResult[] = [];
-  for (const row of listKeyedProviders(OPENAI_SLUG)) {
-    results.push(await syncOpenAIProvider(row.id));
+  for (const row of listKeyedProviders(OPENAI_SLUG, organizationId)) {
+    results.push(await syncOpenAIProvider(row.id, row.organizationId));
   }
   return results;
 }
 
-export function getPrimaryOpenAIProvider() {
-  return getPrimaryProvider(OPENAI_SLUG);
+export function getPrimaryOpenAIProvider(organizationId?: string) {
+  return getPrimaryProvider(OPENAI_SLUG, organizationId);
 }
 
 export { OpenAIApiError };

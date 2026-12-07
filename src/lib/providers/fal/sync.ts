@@ -65,6 +65,7 @@ function costFromEvent(ev: FalBillingEvent): number {
 
 export async function syncFalProvider(
   providerId: number,
+  organizationId?: string,
 ): Promise<FalSyncResult> {
   const provider = db
     .select()
@@ -72,7 +73,11 @@ export async function syncFalProvider(
     .where(eq(providers.id, providerId))
     .get();
 
-  if (!provider || provider.slug !== FAL_SLUG) {
+  if (
+    !provider ||
+    provider.slug !== FAL_SLUG ||
+    (organizationId && provider.organizationId !== organizationId)
+  ) {
     throw new Error(`Fal provider ${providerId} not found`);
   }
   if (!provider.encryptedApiKey) {
@@ -123,6 +128,7 @@ export async function syncFalProvider(
       const units = ev.output_units ?? ev.quantity ?? null;
 
       upsertUsageEvent({
+        organizationId: provider.organizationId,
         providerSlug: FAL_SLUG,
         providerId: provider.id,
         model: ev.endpoint_id || null,
@@ -137,8 +143,11 @@ export async function syncFalProvider(
       totalUsd += costUsd;
     }
 
-    recordBalance(provider.id, balanceUsd);
-    const reconcile = reconcileFalIngestCosts({ providerId: provider.id });
+    recordBalance(provider.id, balanceUsd, "api", provider.organizationId);
+    const reconcile = reconcileFalIngestCosts({
+      providerId: provider.id,
+      organizationId: provider.organizationId,
+    });
     markSyncOk(provider.id, {
       mode: "billing_events",
       costRows: eventRows,
@@ -169,12 +178,14 @@ export async function syncFalProvider(
 }
 
 export function upsertFalConnection(input: {
+  organizationId: string;
   encryptedApiKey: string;
   keyLabel?: string;
   defaultTags?: UsageTags;
   displayName?: string;
 }) {
   return upsertProviderConnection({
+    organizationId: input.organizationId,
     slug: FAL_SLUG,
     displayName: input.displayName ?? "Fal",
     encryptedApiKey: input.encryptedApiKey,
@@ -186,16 +197,18 @@ export function upsertFalConnection(input: {
   });
 }
 
-export async function syncAllFalProviders(): Promise<FalSyncResult[]> {
+export async function syncAllFalProviders(
+  organizationId?: string,
+): Promise<FalSyncResult[]> {
   const results: FalSyncResult[] = [];
-  for (const row of listKeyedProviders(FAL_SLUG)) {
-    results.push(await syncFalProvider(row.id));
+  for (const row of listKeyedProviders(FAL_SLUG, organizationId)) {
+    results.push(await syncFalProvider(row.id, row.organizationId));
   }
   return results;
 }
 
-export function getPrimaryFalProvider() {
-  return getPrimaryProvider(FAL_SLUG);
+export function getPrimaryFalProvider(organizationId?: string) {
+  return getPrimaryProvider(FAL_SLUG, organizationId);
 }
 
 export { FalApiError, validateFalApiKey };
