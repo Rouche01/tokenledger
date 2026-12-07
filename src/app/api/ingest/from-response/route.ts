@@ -36,8 +36,8 @@ const bodySchema = z.object({
  * Optional kind defaults to chat; kind=images|embeddings work with adapter=openai.
  */
 export async function POST(req: Request) {
-  const denied = authorizeIngest(req);
-  if (denied) return denied;
+  const auth = authorizeIngest(req);
+  if (!auth.ok) return auth.response;
 
   let json: unknown;
   try {
@@ -71,6 +71,7 @@ export async function POST(req: Request) {
 
   try {
     const result = ingestFromResponse({
+      organizationId: auth.organizationId,
       adapter,
       kind,
       response,

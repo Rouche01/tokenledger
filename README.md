@@ -118,7 +118,7 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest \
   -d '{"events":[{"provider":"fal","model":"fal-ai/…","project":"stylens","feature":"segment","unitType":"image","units":1,"costUsd":0.02}]}'
 ```
 
-Project presets: `jobsync`, `stylens`, `relay-os`, `voltmem`. If a matching provider connection exists, its `defaultTags` merge in. Omit `costUsd` to estimate from public list rates when model + tokens/units are known (chat, common embeds, DALL·E / gpt-image); otherwise stores `0` (unknown — not free). Prefer an explicit `costUsd` whenever the provider reports one. Optional `TOKENLEDGER_INGEST_SECRET` gates the HTTP API.
+Project presets: `jobsync`, `stylens`, `relay-os`, `voltmem`. If a matching provider connection exists, its `defaultTags` merge in. Omit `costUsd` to estimate from public list rates when model + tokens/units are known (chat, common embeds, DALL·E / gpt-image); otherwise stores `0` (unknown — not free). Prefer an explicit `costUsd` whenever the provider reports one. Generate a **per-organization ingest secret** on **Connections → Org ingest secret** and set it as `TOKENLEDGER_INGEST_SECRET` on consuming apps — events automatically route to that organization. (Global `TOKENLEDGER_INGEST_SECRET` in `.env` or open ingest is a single-org local-dev fallback only and is disabled whenever 2+ orgs exist.) Direct SQLite CLI ingest also accepts `--org <slug>`.
 
 ## Hybrid attribution (money health vs project)
 
@@ -288,7 +288,7 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest \
 
 Optional **in-repo stdio** MCP — not a runtime package for your apps. Tools: `ingest_contract`, `scaffold_ingest_helper`, `verify_ingest` (smoke POSTs; hidden from dashboards).
 
-Soft-enable env (`TOKENLEDGER_URL`, `TOKENLEDGER_INGEST_SECRET`) belongs on the **consuming app**, not in `mcp.json`. For smoke verify, pass `projectDir` to that app root so the MCP loads `.env` / `.env.local`. Defaults: `http://127.0.0.1:3000`, no secret (open local ingest).
+Soft-enable env (`TOKENLEDGER_URL`, `TOKENLEDGER_INGEST_SECRET`) belongs on the **consuming app**, not in `mcp.json`. Generate the per-org `TOKENLEDGER_INGEST_SECRET` on Tokenledger **Connections → Org ingest secret** so events route to that org. For smoke verify, pass `projectDir` to that app root so the MCP loads `.env` / `.env.local`. Defaults: `http://127.0.0.1:3000`, no secret (single-org open local dev only).
 
 ```bash
 # requires Tokenledger running for verify_ingest
@@ -366,7 +366,7 @@ npm run alerts:test-telegram
 # npm run alerts:test-telegram -- --chat-id=123 --message="hello"
 ```
 
-**Cron** (sync all providers + run alerts — same `runCronTick` either way):
+**Cron** (iterates every organization: syncs keyed providers + runs per-org alerts — same `runCronTick` either way; CLI accepts optional `-- --org <slug>`):
 
 **Local (preferred while Next may be stopped):** CLI against SQLite, optional launchd every 15 minutes. Sync paths share a `data/sync.lock` so CLI `cron:tick` and the Next dashboard do not interleave SQLite writers (prevents index corruption). If a tick returns 409 / “another sync is running”, wait and retry. If integrity ever fails: stop `dev`, run `npm run db:repair`.
 

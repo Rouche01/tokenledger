@@ -1,13 +1,19 @@
+import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
+import { db } from "@/db";
+import { organization } from "@/db/auth-schema";
 import { getLatestBalances } from "@/lib/analytics/spend";
 import { requireActiveOrgForPage } from "@/lib/auth/org";
+import { INGEST_ENV } from "@/lib/ingest/contract";
+import { getOrgIngestSecretMeta } from "@/lib/ingest/secrets";
 import { formatUsd } from "@/lib/money";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
+import { IngestSecretCard } from "./ingest-secret-card";
 import {
   DisconnectPlaceholder,
   ManualBalanceControls,
@@ -41,10 +47,23 @@ const PLACEHOLDERS: Record<string, string> = {
 };
 
 export async function ConnectionsView() {
-  const { organizationId } = await requireActiveOrgForPage();
+  const { organizationId, role } = await requireActiveOrgForPage();
+  const orgRow = db
+    .select({ name: organization.name })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .get();
+  const organizationName = orgRow?.name ?? "Organization";
   const balances = await getLatestBalances(organizationId);
   const connected = balances.filter((b) => b.hasKey);
   const bySlug = (slug: string) => connected.filter((b) => b.slug === slug);
+  const ingestMeta = getOrgIngestSecretMeta(organizationId);
+  const ingestBaseUrl = (
+    process.env.BETTER_AUTH_URL?.trim() ||
+    process.env.TOKENLEDGER_URL?.trim() ||
+    INGEST_ENV.defaultUrl
+  ).replace(/\/$/, "");
+  const canManageIngestSecret = role === "owner" || role === "admin";
 
   return (
     <div className="flex flex-col gap-8">
@@ -71,6 +90,25 @@ export async function ConnectionsView() {
           <Plus className="size-4" />
           Add provider
         </Link>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <div className="border-b border-border pb-3">
+          <h2 className="text-lg font-semibold">Tagged ingest</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Per-organization bearer secret for external apps and MCP{" "}
+            <span className="font-mono text-xs">verify_ingest</span>
+          </p>
+        </div>
+        <IngestSecretCard
+          organizationName={organizationName}
+          canManage={canManageIngestSecret}
+          initialConfigured={ingestMeta.configured}
+          initialPrefix={ingestMeta.prefix}
+          initialRotatedAtIso={ingestMeta.rotatedAt?.toISOString() ?? null}
+          initialLastUsedAtIso={ingestMeta.lastUsedAt?.toISOString() ?? null}
+          ingestBaseUrl={ingestBaseUrl}
+        />
       </section>
 
       {connected.length === 0 ? (

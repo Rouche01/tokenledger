@@ -302,8 +302,9 @@ export function GuideView() {
                 <span className="font-mono text-xs text-foreground">
                   {INGEST_ENV.secret}
                 </span>{" "}
-                — same value as in Tokenledger{" "}
-                <span className="font-mono text-xs">.env</span>. Send as{" "}
+                — generate a per-organization secret on{" "}
+                <span className="font-medium text-foreground">Connections</span>{" "}
+                and set it on the consuming app. Send as{" "}
                 <span className="font-mono text-xs">
                   {INGEST_AUTH.authorizationHeader}: {INGEST_AUTH.bearerScheme} …
                 </span>{" "}

@@ -34,8 +34,8 @@ const bodySchema = z.union([
 
 /** POST — ingest one or many tagged usage events. */
 export async function POST(req: Request) {
-  const denied = authorizeIngest(req);
-  if (denied) return denied;
+  const auth = authorizeIngest(req);
+  if (!auth.ok) return auth.response;
 
   let json: unknown;
   try {
@@ -54,10 +54,18 @@ export async function POST(req: Request) {
 
   try {
     if ("events" in parsed.data) {
-      const results = ingestEvents(parsed.data.events);
+      const results = ingestEvents(
+        parsed.data.events.map((ev) => ({
+          ...ev,
+          organizationId: auth.organizationId,
+        })),
+      );
       return NextResponse.json({ ok: true, count: results.length, results });
     }
-    const result = ingestEvent(parsed.data);
+    const result = ingestEvent({
+      ...parsed.data,
+      organizationId: auth.organizationId,
+    });
     return NextResponse.json({ ok: true, count: 1, results: [result] });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

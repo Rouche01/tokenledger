@@ -9,6 +9,7 @@
  *
  *   npm run ingest -- --http --provider ollama --model llama3 --cost 0
  */
+import { resolveOrganizationIdBySlug } from "../src/lib/auth/org";
 import { ingestEvent } from "../src/lib/ingest/ingest";
 import { UNIT_TYPES, type UnitType } from "../src/db/schema";
 
@@ -58,7 +59,8 @@ Options:
   --external-id <id>        (idempotent upsert)
   --key-label <label>       (match provider connection defaults)
   --occurred-at <ISO>
-  --http                    POST to TOKENLEDGER_URL (default http://127.0.0.1:3000)
+  --org <slug>              (target organization slug for direct SQLite ingest)
+  --http                    POST to TOKENLEDGER_URL (org resolved from TOKENLEDGER_INGEST_SECRET)
 `);
   process.exit(1);
 }
@@ -119,7 +121,19 @@ async function main() {
     return;
   }
 
-  const result = ingestEvent(event);
+  const orgSlug = arg("--org");
+  let organizationId: string | undefined;
+  if (orgSlug) {
+    const resolved = resolveOrganizationIdBySlug(orgSlug);
+    if (!resolved) {
+      console.error(`Unknown organization slug: ${orgSlug}`);
+      process.exitCode = 1;
+      return;
+    }
+    organizationId = resolved;
+  }
+
+  const result = ingestEvent({ ...event, organizationId });
   console.log(JSON.stringify({ ok: true, result }, null, 2));
 }
 

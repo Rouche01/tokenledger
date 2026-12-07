@@ -236,8 +236,8 @@ export function registerVerifyIngestTool(
             : [
                 "- Could not reach Tokenledger. Check:",
                 `  1. App is running at ${config.baseUrl} (\`npm run dev\`)`,
-                `  2. ${INGEST_ENV.secret} matches on the consuming app / Tokenledger server (401 → mismatch)`,
-                `  3. Pass projectDir to the consuming app (loads ${INGEST_ENV.url} + ${INGEST_ENV.secret} from .env), or use defaults for open local ingest`,
+                `  2. ${INGEST_ENV.secret} on the consuming app matches a per-org ingest secret from Connections (or single-org local .env fallback; 401 → missing/mismatched secret)`,
+                `  3. Pass projectDir to the consuming app (loads ${INGEST_ENV.url} + ${INGEST_ENV.secret} from .env), or use defaults for single-org open local ingest`,
               ].join("\n"),
       ].filter(Boolean);
 

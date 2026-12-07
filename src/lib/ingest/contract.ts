@@ -10,7 +10,7 @@ import {
   RESPONSE_KINDS,
 } from "@/lib/ingest/from-response/dispatch";
 
-export const INGEST_CONTRACT_VERSION = 6 as const;
+export const INGEST_CONTRACT_VERSION = 7 as const;
 
 export const INGEST_ENV = {
   url: "TOKENLEDGER_URL",
@@ -93,7 +93,7 @@ export const INGEST_SOFT_ENABLE = {
   fireAndForget:
     "Log ingest failures; never throw into the user-facing request. On Cloudflare Workers, schedule with waitUntil.",
   serverSecretOptional:
-    "If TOKENLEDGER_INGEST_SECRET is unset on the Tokenledger server, HTTP ingest stays open for local dogfood.",
+    "Generate a per-organization ingest secret on Connections → Org ingest secret and set it as TOKENLEDGER_INGEST_SECRET on the consuming app (events automatically route to that org). Global TOKENLEDGER_INGEST_SECRET on the Tokenledger server (or open ingest when unset) is a single-org local-dev fallback only and is disabled whenever 2+ organizations exist.",
 } as const;
 
 export const INGEST_HYBRID_ATTRIBUTION =

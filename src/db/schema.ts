@@ -296,6 +296,32 @@ export const alertDeliveries = sqliteTable(
   ],
 );
 
+/** Per-organization machine bearer secret for HTTP ingest (SHA-256 hash only). */
+export const orgIngestSecrets = sqliteTable(
+  "org_ingest_secrets",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** SHA-256 hex digest of the raw bearer secret. */
+    secretHash: text("secret_hash").notNull(),
+    /** Non-sensitive display prefix (e.g. tl_ing_a1b2c3d4). */
+    secretPrefix: text("secret_prefix").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(nowMs),
+    rotatedAt: integer("rotated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(nowMs),
+    lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [
+    uniqueIndex("org_ingest_secrets_org_uidx").on(t.organizationId),
+    uniqueIndex("org_ingest_secrets_hash_uidx").on(t.secretHash),
+  ],
+);
+
 export type Provider = typeof providers.$inferSelect;
 export type NewProvider = typeof providers.$inferInsert;
 export type UsageEvent = typeof usageEvents.$inferSelect;
@@ -306,5 +332,6 @@ export type NewBudget = typeof budgets.$inferInsert;
 export type AlertRule = typeof alertRules.$inferSelect;
 export type NewAlertRule = typeof alertRules.$inferInsert;
 export type AlertDelivery = typeof alertDeliveries.$inferSelect;
+export type OrgIngestSecret = typeof orgIngestSecrets.$inferSelect;
 
 export * from "./auth-schema";

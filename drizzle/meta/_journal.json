@@ -36,6 +36,13 @@
       "when": 1796661174226,
       "tag": "0004_org_scoped_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796662055459,
+      "tag": "0005_org_ingest_secrets",
+      "breakpoints": true
     }
   ]
 }
