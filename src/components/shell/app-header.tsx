@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
+import { AccountMenu } from "./account-menu";
 import { SyncAllButton } from "./sync-all-button";
 
 function formatLastSync(atIso: string | null): {
@@ -176,6 +177,7 @@ export function AppHeader() {
             <Plug className="size-4 shrink-0" />
             <span>Connect</span>
           </Link>
+          <AccountMenu />
 
           <div className="relative sm:hidden" ref={menuRef}>
             <button
