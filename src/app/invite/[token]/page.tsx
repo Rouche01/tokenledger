@@ -1,9 +1,10 @@
-import { eq } from "drizzle-orm";
 import { BookOpen } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AcceptInviteForm } from "@/components/auth/accept-invite-form";
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -11,35 +12,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { db } from "@/db";
-import { invitation, organization } from "@/db/auth-schema";
+import { getInvitationDetails } from "@/lib/auth/invitations";
 
 export const metadata: Metadata = {
   title: "Workspace Invitation · Tokenledger",
 };
-
-async function loadInvitation(token: string) {
-  const row = await db
-    .select({
-      id: invitation.id,
-      email: invitation.email,
-      role: invitation.role,
-      status: invitation.status,
-      expiresAt: invitation.expiresAt,
-      organizationName: organization.name,
-    })
-    .from(invitation)
-    .innerJoin(organization, eq(invitation.organizationId, organization.id))
-    .where(eq(invitation.id, token))
-    .limit(1)
-    .get();
-
-  if (!row) return null;
-  return {
-    ...row,
-    isExpired: row.expiresAt.getTime() <= Date.now(),
-  };
-}
 
 async function InviteStatus({
   params,
@@ -47,24 +24,31 @@ async function InviteStatus({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const row = await loadInvitation(token);
+  const row = getInvitationDetails(token);
   const isExpired = row?.isExpired ?? false;
   const isPending = row != null && row.status === "pending" && !isExpired;
 
   return (
     <Card className="w-full max-w-md p-6">
-      <CardHeader className="mb-4">
-        <div className="mb-2 flex items-center gap-2 text-foreground">
-          <span className="flex size-7 items-center justify-center rounded-md bg-secondary text-primary">
-            <BookOpen className="size-4" />
-          </span>
-          <span className="text-sm font-semibold tracking-tight">
-            Tokenledger
-          </span>
+      <CardHeader className="mb-5">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-foreground">
+            <span className="flex size-7 items-center justify-center rounded-md bg-secondary text-primary">
+              <BookOpen className="size-4" />
+            </span>
+            <span className="text-sm font-semibold tracking-tight">
+              Tokenledger
+            </span>
+          </div>
+          {isPending ? (
+            <Badge variant="secondary" className="capitalize">
+              {row.role}
+            </Badge>
+          ) : null}
         </div>
         <CardTitle className="text-lg">
           {isPending
-            ? `Invitation to ${row.organizationName}`
+            ? `Join ${row.organizationName}`
             : "Invitation unavailable"}
         </CardTitle>
         <CardDescription>
@@ -74,24 +58,35 @@ async function InviteStatus({
               ? "This invitation has expired. Ask an organization owner to issue a new invite."
               : row.status !== "pending"
                 ? `This invitation is already ${row.status}.`
-                : `You were invited as ${row.role ?? "member"} for ${row.email}.`}
+                : `You were invited to ${row.organizationName} as ${row.role}.`}
         </CardDescription>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4">
         {isPending ? (
-          <p className="rounded-md border border-border bg-secondary/50 px-3 py-2 text-xs text-muted-foreground">
-            Self-serve password setup for invites is coming in the next phase
-            (P3). If your account already exists, sign in below.
+          <AcceptInviteForm
+            token={row.id}
+            email={row.email}
+            organizationName={row.organizationName}
+            existingUser={row.existingUser}
+          />
+        ) : (
+          <Link
+            href="/login"
+            className="inline-flex h-9 w-full items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Go to sign in
+          </Link>
+        )}
+
+        {isPending ? (
+          <p className="text-center text-xs text-muted-foreground">
+            Already accepted?{" "}
+            <Link href="/login" className="font-medium text-primary hover:underline">
+              Sign in
+            </Link>
           </p>
         ) : null}
-
-        <Link
-          href="/login"
-          className="inline-flex h-9 w-full items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          Go to sign in
-        </Link>
       </CardContent>
     </Card>
   );

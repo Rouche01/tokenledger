@@ -1,6 +1,7 @@
 "use client";
 
-import { CircleUser, LogOut } from "lucide-react";
+import { CircleUser, LogOut, Settings } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -89,6 +90,16 @@ export function AccountMenu() {
               </p>
             ) : null}
           </div>
+          <div className="mx-2 border-t border-border" />
+          <Link
+            href="/settings"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <Settings className="size-3.5 shrink-0" />
+            Settings
+          </Link>
           <div className="mx-2 border-t border-border" />
           <button
             type="button"

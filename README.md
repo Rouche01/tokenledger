@@ -12,13 +12,23 @@ Requires **Node 26** (Active LTS). With nvm:
 nvm install
 nvm use
 cp .env.example .env
-# set TOKENLEDGER_MASTER_KEY to a long random string
+# set TOKENLEDGER_MASTER_KEY and BETTER_AUTH_SECRET to long random strings
 npm install
 npm run db:migrate
+npm run auth:bootstrap-owner -- --email you@example.com --password 'change-me-now'
 npm run dev
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000) → **Connect** a provider → **Sync**.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000), sign in → **Connect** a provider → **Sync**.
+
+## Access & workspaces (invite-only multi-tenant)
+
+Tokenledger uses **Better Auth** with **invite-only multi-tenant organizations** — public self-serve registration is disabled (ready for public signup later without schema rework).
+
+- **Bootstrap first owner:** `npm run auth:bootstrap-owner -- --email … --password …` creates the initial owner, default organization (`Personal` / `personal`), and owner membership.
+- **Invite teammates:** Owners and admins create 7-day invite links under **Account menu → Settings → Team & Invites** (`/settings`). Share `/invite/<token>` directly so the recipient can set a password and join the workspace.
+- **Org isolation:** Providers, usage events, balances, budgets, alert rules, alert deliveries, and per-org ingest secrets are strictly scoped by `organizationId`.
+- **Sign out:** Available in the top-right account menu.
 
 ## Provider keys
 
@@ -118,7 +128,7 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest \
   -d '{"events":[{"provider":"fal","model":"fal-ai/…","project":"stylens","feature":"segment","unitType":"image","units":1,"costUsd":0.02}]}'
 ```
 
-Project presets: `jobsync`, `stylens`, `relay-os`, `voltmem`. If a matching provider connection exists, its `defaultTags` merge in. Omit `costUsd` to estimate from public list rates when model + tokens/units are known (chat, common embeds, DALL·E / gpt-image); otherwise stores `0` (unknown — not free). Prefer an explicit `costUsd` whenever the provider reports one. Generate a **per-organization ingest secret** on **Connections → Org ingest secret** and set it as `TOKENLEDGER_INGEST_SECRET` on consuming apps — events automatically route to that organization. (Global `TOKENLEDGER_INGEST_SECRET` in `.env` or open ingest is a single-org local-dev fallback only and is disabled whenever 2+ orgs exist.) Direct SQLite CLI ingest also accepts `--org <slug>`.
+Project presets: `jobsync`, `stylens`, `relay-os`, `voltmem`. If a matching provider connection exists, its `defaultTags` merge in. Omit `costUsd` to estimate from public list rates when model + tokens/units are known (chat, common embeds, DALL·E / gpt-image); otherwise stores `0` (unknown — not free). Prefer an explicit `costUsd` whenever the provider reports one. Generate a **per-organization ingest secret** on **Settings → Ingest Secret** and set it as `TOKENLEDGER_INGEST_SECRET` on consuming apps — events automatically route to that organization. (Global `TOKENLEDGER_INGEST_SECRET` in `.env` or open ingest is a single-org local-dev fallback only and is disabled whenever 2+ orgs exist.) Direct SQLite CLI ingest also accepts `--org <slug>`.
 
 ## Hybrid attribution (money health vs project)
 
@@ -288,7 +298,7 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest \
 
 Optional **in-repo stdio** MCP — not a runtime package for your apps. Tools: `ingest_contract`, `scaffold_ingest_helper`, `verify_ingest` (smoke POSTs; hidden from dashboards).
 
-Soft-enable env (`TOKENLEDGER_URL`, `TOKENLEDGER_INGEST_SECRET`) belongs on the **consuming app**, not in `mcp.json`. Generate the per-org `TOKENLEDGER_INGEST_SECRET` on Tokenledger **Connections → Org ingest secret** so events route to that org. For smoke verify, pass `projectDir` to that app root so the MCP loads `.env` / `.env.local`. Defaults: `http://127.0.0.1:3000`, no secret (single-org open local dev only).
+Soft-enable env (`TOKENLEDGER_URL`, `TOKENLEDGER_INGEST_SECRET`) belongs on the **consuming app**, not in `mcp.json`. Generate the per-org `TOKENLEDGER_INGEST_SECRET` on Tokenledger **Settings → Ingest Secret** so events route to that org. For smoke verify, pass `projectDir` to that app root so the MCP loads `.env` / `.env.local`. Defaults: `http://127.0.0.1:3000`, no secret (single-org open local dev only).
 
 ```bash
 # requires Tokenledger running for verify_ingest

@@ -6,6 +6,9 @@ import { sanitizeNextPath } from "@/lib/auth/session";
 function isPublicPath(pathname: string): boolean {
   if (pathname === "/login") return true;
   if (pathname === "/invite" || pathname.startsWith("/invite/")) return true;
+  if (pathname === "/api/invite" || pathname.startsWith("/api/invite/")) {
+    return true;
+  }
   if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) return true;
   if (pathname === "/api/ingest" || pathname.startsWith("/api/ingest/")) {
     return true;

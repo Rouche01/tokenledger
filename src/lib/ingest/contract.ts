@@ -93,7 +93,7 @@ export const INGEST_SOFT_ENABLE = {
   fireAndForget:
     "Log ingest failures; never throw into the user-facing request. On Cloudflare Workers, schedule with waitUntil.",
   serverSecretOptional:
-    "Generate a per-organization ingest secret on Connections → Org ingest secret and set it as TOKENLEDGER_INGEST_SECRET on the consuming app (events automatically route to that org). Global TOKENLEDGER_INGEST_SECRET on the Tokenledger server (or open ingest when unset) is a single-org local-dev fallback only and is disabled whenever 2+ organizations exist.",
+    "Generate a per-organization ingest secret on Settings → Ingest Secret and set it as TOKENLEDGER_INGEST_SECRET on the consuming app (events automatically route to that org). Global TOKENLEDGER_INGEST_SECRET on the Tokenledger server (or open ingest when unset) is a single-org local-dev fallback only and is disabled whenever 2+ organizations exist.",
 } as const;
 
 export const INGEST_HYBRID_ATTRIBUTION =

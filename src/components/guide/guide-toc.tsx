@@ -11,6 +11,7 @@ const TOC = [
   { id: "prepaid-balances", label: "Prepaid balances" },
   { id: "reading-overview", label: "Reading Overview" },
   { id: "alerts", label: "Alerts" },
+  { id: "workspaces", label: "Access & workspaces" },
 ] as const;
 
 export function GuideToc({

@@ -77,7 +77,7 @@ export function authorizeIngest(req: Request): IngestAuthResult {
           response: NextResponse.json(
             {
               error:
-                "Global TOKENLEDGER_INGEST_SECRET fallback is disabled in multi-org mode. Generate a per-org ingest secret in Connections.",
+                "Global TOKENLEDGER_INGEST_SECRET fallback is disabled in multi-org mode. Generate a per-org ingest secret in Settings → Ingest Secret.",
             },
             { status: 401 },
           ),
@@ -107,7 +107,7 @@ export function authorizeIngest(req: Request): IngestAuthResult {
 
   const message =
     count > 1
-      ? "Ingest secret required. Generate a per-org ingest secret in Connections."
+      ? "Ingest secret required. Generate a per-org ingest secret in Settings → Ingest Secret."
       : "Unauthorized";
 
   return {

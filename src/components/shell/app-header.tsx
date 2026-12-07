@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, Menu, Plug, X } from "lucide-react";
+import { BookOpen, Menu, Plug, Settings, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -55,6 +55,8 @@ export function AppHeader() {
   const onOverview = pathname === "/";
   const onConnections =
     pathname === "/connections" || pathname.startsWith("/connections/");
+  const onSettings =
+    pathname === "/settings" || pathname.startsWith("/settings/");
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
@@ -80,10 +82,6 @@ export function AppHeader() {
       window.clearInterval(id);
     };
   }, [isAuthRoute]);
-
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [pathname]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -208,6 +206,7 @@ export function AppHeader() {
                 <Link
                   href="/"
                   role="menuitem"
+                  onClick={() => setMenuOpen(false)}
                   aria-current={onOverview ? "page" : undefined}
                   className={cn(
                     "flex items-center px-3 py-2.5 text-sm",
@@ -221,6 +220,7 @@ export function AppHeader() {
                 <Link
                   href="/guide"
                   role="menuitem"
+                  onClick={() => setMenuOpen(false)}
                   aria-current={onGuide ? "page" : undefined}
                   className={cn(
                     "flex items-center px-3 py-2.5 text-sm",
@@ -234,6 +234,7 @@ export function AppHeader() {
                 <Link
                   href="/connections"
                   role="menuitem"
+                  onClick={() => setMenuOpen(false)}
                   aria-current={onConnections ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-2 px-3 py-2.5 text-sm",
@@ -244,6 +245,21 @@ export function AppHeader() {
                 >
                   <Plug className="size-3.5 shrink-0" />
                   Connect
+                </Link>
+                <Link
+                  href="/settings"
+                  role="menuitem"
+                  onClick={() => setMenuOpen(false)}
+                  aria-current={onSettings ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-2 px-3 py-2.5 text-sm",
+                    onSettings
+                      ? "font-medium text-foreground"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                  )}
+                >
+                  <Settings className="size-3.5 shrink-0" />
+                  Settings
                 </Link>
               </div>
             ) : null}

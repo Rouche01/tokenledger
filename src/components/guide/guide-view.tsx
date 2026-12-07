@@ -303,7 +303,9 @@ export function GuideView() {
                   {INGEST_ENV.secret}
                 </span>{" "}
                 — generate a per-organization secret on{" "}
-                <span className="font-medium text-foreground">Connections</span>{" "}
+                <Link href="/settings#ingest-secret" className="font-medium text-primary hover:underline">
+                  Settings → Ingest Secret
+                </Link>{" "}
                 and set it on the consuming app. Send as{" "}
                 <span className="font-mono text-xs">
                   {INGEST_AUTH.authorizationHeader}: {INGEST_AUTH.bearerScheme} …
@@ -526,6 +528,54 @@ export function GuideView() {
               </Link>
               .
             </p>
+          </section>
+
+          <section
+            id="workspaces"
+            className="scroll-mt-24 border-b border-border py-6"
+          >
+            <h2 className="text-xl font-semibold tracking-tight">
+              Access &amp; workspaces
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">
+              Tokenledger is invite-only multi-tenant: every provider key,
+              usage event, balance, budget, alert rule, and ingest secret is
+              strictly scoped to an organization. Public self-serve signup is
+              disabled for now.
+            </p>
+            <ul className="mt-3 list-disc pl-5 text-sm leading-6 text-muted-foreground">
+              <li className="mb-1">
+                Bootstrap the first owner locally via{" "}
+                <span className="font-mono text-xs text-foreground">
+                  npm run auth:bootstrap-owner -- --email … --password …
+                </span>
+                .
+              </li>
+              <li className="mb-1">
+                Invite teammates from{" "}
+                <Link
+                  href="/settings#team"
+                  className="text-primary hover:underline"
+                >
+                  Settings → Team &amp; Invites
+                </Link>
+                . Copy the generated{" "}
+                <span className="font-mono text-xs text-foreground">
+                  /invite/&lt;token&gt;
+                </span>{" "}
+                link so the recipient can set a password and join directly.
+              </li>
+              <li>
+                Manage your organization&apos;s machine ingest bearer secret in{" "}
+                <Link
+                  href="/settings#ingest-secret"
+                  className="text-primary hover:underline"
+                >
+                  Settings → Ingest Secret
+                </Link>
+                , and sign out anytime from the account menu in the top bar.
+              </li>
+            </ul>
           </section>
 
           <div className="flex flex-wrap items-center gap-6 pt-6">
