@@ -22,6 +22,7 @@
     "sync:deepseek": "tsx --env-file=.env cli/sync-deepseek.ts",
     "sync:fal": "tsx --env-file=.env cli/sync-fal.ts",
     "reconcile:fal": "tsx --env-file=.env cli/reconcile-fal.ts",
+    "cron:tick": "tsx --env-file=.env cli/cron-tick.ts",
     "alerts:check": "tsx --env-file=.env cli/check-alerts.ts",
     "alerts:test-telegram": "tsx --env-file=.env cli/test-telegram.ts",
     "alerts:telegram-chat-id": "tsx --env-file=.env cli/telegram-chat-id.ts",
