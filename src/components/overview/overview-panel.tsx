@@ -19,6 +19,7 @@ import {
 } from "@/lib/analytics/spend";
 import { parseMonthParam } from "@/lib/dates";
 import { formatUsd, formatUsdCompact } from "@/lib/money";
+import { countPendingFalIngestBilling } from "@/lib/providers/fal/reconcile";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -82,6 +83,7 @@ export async function OverviewPanel({
     options,
     activity,
     projectFilterAttribution,
+    pendingFalBilling,
   ] = await Promise.all([
     getOverviewMetrics(),
     getSpendByProvider(filters),
@@ -92,6 +94,7 @@ export async function OverviewPanel({
     getFilterOptions(),
     getRecentActivity(groupBy, activityLimit, filters),
     getProjectFilterAttribution(filters),
+    Promise.resolve(countPendingFalIngestBilling()),
   ]);
 
   const connected = balances
@@ -276,6 +279,15 @@ export async function OverviewPanel({
             {projectFilterAttribution === "ingest"
               ? "showing ingest rows (provider sync excluded for this project)"
               : "showing sync fallback (no ingest for this project yet)"}
+          </p>
+        ) : null}
+        {pendingFalBilling > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Pending billing · {pendingFalBilling} Fal ingest{" "}
+            {pendingFalBilling === 1 ? "row" : "rows"} still at $0 — sync Fal
+            (or run{" "}
+            <span className="font-mono">npm run reconcile:fal</span>) to copy
+            billed costs by request id. Month-to-date already includes sync.
           </p>
         ) : null}
         <div className="grid gap-6 md:grid-cols-3">

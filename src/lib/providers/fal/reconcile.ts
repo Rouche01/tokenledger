@@ -1,9 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { usageEvents } from "@/db/schema";
 import {
   PROVIDER_SYNC_SOURCE,
+  excludeSmokeClause,
   ingestSourceClause,
 } from "@/lib/analytics/attribution";
 
@@ -176,4 +177,27 @@ export function reconcileFalIngestCosts(
     unmatchedSync,
     skippedSync,
   };
+}
+
+/**
+ * Fal middleware/CLI ingest rows still at $0 with units — pending billing reconcile.
+ * Used for a quiet Explore hint; money health still includes sync.
+ */
+export function countPendingFalIngestBilling(): number {
+  const row = db
+    .select({
+      n: sql<number>`count(*)`,
+    })
+    .from(usageEvents)
+    .where(
+      and(
+        eq(usageEvents.provider, FAL_SLUG),
+        ingestSourceClause(),
+        excludeSmokeClause(),
+        eq(usageEvents.costUsd, 0),
+        or(gt(usageEvents.units, 0), sql`${usageEvents.units} is null`),
+      ),
+    )
+    .get();
+  return Number(row?.n ?? 0);
 }

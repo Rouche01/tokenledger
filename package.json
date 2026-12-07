@@ -21,11 +21,13 @@
     "sync:jina": "tsx --env-file=.env cli/sync-jina.ts",
     "sync:deepseek": "tsx --env-file=.env cli/sync-deepseek.ts",
     "sync:fal": "tsx --env-file=.env cli/sync-fal.ts",
+    "reconcile:fal": "tsx --env-file=.env cli/reconcile-fal.ts",
     "alerts:check": "tsx --env-file=.env cli/check-alerts.ts",
     "alerts:test-telegram": "tsx --env-file=.env cli/test-telegram.ts",
     "alerts:telegram-chat-id": "tsx --env-file=.env cli/telegram-chat-id.ts",
     "ingest": "tsx --env-file=.env cli/ingest.ts",
     "check:pricing": "tsx cli/check-pricing.ts",
+    "check:fal-reconcile": "tsx --env-file=.env cli/check-fal-reconcile.ts",
     "mcp": "tsx mcp/server.ts"
   },
   "dependencies": {

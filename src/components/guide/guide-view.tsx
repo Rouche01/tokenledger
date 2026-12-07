@@ -268,6 +268,17 @@ export function GuideView() {
               <span className="font-mono text-xs">keyLabel</span> on ingest so
               connection defaults merge in.
             </Callout>
+            <Callout>
+              Fal call-site ingest may show $0 until billing sync reconciles by
+              request id (
+              <span className="font-mono text-xs">externalId</span>
+              ). After{" "}
+              <span className="font-mono text-xs">npm run sync:fal</span>, costs
+              copy onto matched middleware rows; backfill with{" "}
+              <span className="font-mono text-xs">npm run reconcile:fal</span>.
+              Money-health MTD still includes sync; Explore project totals stay
+              ingest-preferred.
+            </Callout>
 
             <h3 className="mt-6 text-sm font-semibold tracking-tight">
               Soft-enable from your app

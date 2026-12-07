@@ -131,6 +131,8 @@ Two read paths on purpose — do **not** expect them to match dollar-for-dollar 
 
 `source=provider_sync` marks bill-sync rows. CLI / agent ingest uses `cli`, `agent`, etc. After a project has ingest rows, its project total ignores sync so connection-tagged duplicates do not inflate the figure. Multi-key `defaultTags.project` still feeds sync fallback when that project has no ingest yet.
 
+**Fal dual-path:** middleware/CLI Fal ingest often stores `costUsd = 0` with the Fal `request_id` as `externalId`. After `npm run sync:fal`, Tokenledger matches `fal:{providerId}:billing:{requestId}` billing rows and copies billed cost onto those ingest rows (idempotent). Historical backfill without a fresh sync: `npm run reconcile:fal` (optional `-- --provider-id N`). Unmatched ingest stays pending `$0` in Explore; money-health MTD still includes sync.
+
 **Smoke / fixtures:** set `source: "smoke"` (CLI: `--smoke`). Dashboards, hybrid ingest detection, and budget sums **hide** these by default. Legacy rows whose `agent` contains `smoke` are also hidden. Do not use bare `middleware` for fake curls.
 
 ### Response → ingest helpers
@@ -329,7 +331,9 @@ Guide → Sync & ingest has the same recipe. npm publish / HTTP MCP (`TOKENLEDGE
 | `npm run sync:jina` | Verify Jina key (tiny embeddings probe) |
 | `npm run sync:deepseek` | Sync DeepSeek USD prepaid balance |
 | `npm run sync:fal` | Sync Fal billing events + credits (+ reconcile ingest costs) |
+| `npm run reconcile:fal` | Backfill Fal ingest costs from existing billing sync rows |
 | `npm run ingest` | Log a tagged usage event to SQLite |
+| `npm run check:fal-reconcile` | Fixture check for Fal request-id match + reconcile |
 | `npm run mcp` | Ingest setup MCP (stdio; Cursor `mcp.json`) |
 | `npm run alerts:check` | Evaluate budgets / low balance / spikes |
 | `npm run alerts:test-telegram` | Send a sample Telegram message via Notifier |
