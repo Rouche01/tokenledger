@@ -37,6 +37,7 @@ yarn-error.log*
 # local sqlite
 /data/*.db
 /data/*.db-*
+/data/sync.lock
 
 # vercel
 .vercel

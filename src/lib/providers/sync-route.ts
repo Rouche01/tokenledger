@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { SyncLockError, withSyncLock } from "@/lib/db/sync-lock";
+
 const bodySchema = z
   .object({
     providerId: z.number().int().positive().optional(),
@@ -31,16 +33,21 @@ export async function handleProviderSync<T>(opts: {
   }
 
   try {
-    if (parsed.data?.providerId) {
-      const result = await opts.syncOne(parsed.data.providerId);
-      return NextResponse.json({ results: [result] });
-    }
-    const results = await opts.syncAll();
-    if (results.length === 0) {
-      return NextResponse.json({ error: opts.emptyError }, { status: 404 });
-    }
-    return NextResponse.json({ results });
+    return await withSyncLock(async () => {
+      if (parsed.data?.providerId) {
+        const result = await opts.syncOne(parsed.data.providerId);
+        return NextResponse.json({ results: [result] });
+      }
+      const results = await opts.syncAll();
+      if (results.length === 0) {
+        return NextResponse.json({ error: opts.emptyError }, { status: 404 });
+      }
+      return NextResponse.json({ results });
+    });
   } catch (err) {
+    if (err instanceof SyncLockError) {
+      return NextResponse.json({ error: err.message }, { status: 409 });
+    }
     if (opts.isApiError(err)) {
       return NextResponse.json(
         { error: err.message, status: err.status },

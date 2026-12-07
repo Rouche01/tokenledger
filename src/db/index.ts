@@ -30,10 +30,13 @@ if (!cache.sqlite) {
   const sqlite = new Database(dbPath);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
-  sqlite.pragma("busy_timeout = 5000");
+  // Wait for the other process (Next vs CLI) instead of failing fast on lock.
+  sqlite.pragma("busy_timeout = 30000");
   cache.sqlite = sqlite;
   cache.db = drizzle(sqlite, { schema });
 }
 
 export const db = cache.db!;
+/** Raw better-sqlite3 handle (WAL checkpoint, repairs). */
+export const sqlite = cache.sqlite!;
 export type Db = typeof db;

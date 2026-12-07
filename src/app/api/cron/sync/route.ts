@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { runCronTick } from "@/lib/cron/tick";
+import { SyncLockError } from "@/lib/db/sync-lock";
 
 /**
  * POST /api/cron/sync — hit from launchd/cron every 5–15 min.
@@ -15,6 +16,13 @@ export async function POST(req: Request) {
     }
   }
 
-  const result = await runCronTick({ alerts: true });
-  return NextResponse.json(result);
+  try {
+    const result = await runCronTick({ alerts: true });
+    return NextResponse.json(result);
+  } catch (err) {
+    if (err instanceof SyncLockError) {
+      return NextResponse.json({ error: err.message }, { status: 409 });
+    }
+    throw err;
+  }
 }

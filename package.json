@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
+    "db:repair": "tsx --env-file=.env cli/repair-db.ts",
     "sync:openrouter": "tsx --env-file=.env cli/sync-openrouter.ts",
     "sync:openai": "tsx --env-file=.env cli/sync-openai.ts",
     "sync:anthropic": "tsx --env-file=.env cli/sync-anthropic.ts",

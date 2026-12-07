@@ -5,6 +5,7 @@
  *   npm run cron:tick
  *   ./scripts/cron-tick.sh
  */
+import { SyncLockError } from "../src/lib/db/sync-lock";
 import { runCronTick } from "../src/lib/cron/tick";
 
 async function main() {
@@ -14,6 +15,10 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err);
+  if (err instanceof SyncLockError) {
+    console.error(err.message);
+  } else {
+    console.error(err);
+  }
   process.exitCode = 1;
 });

@@ -368,7 +368,7 @@ npm run alerts:test-telegram
 
 **Cron** (sync all providers + run alerts — same `runCronTick` either way):
 
-**Local (preferred while Next may be stopped):** CLI against SQLite, optional launchd every 15 minutes.
+**Local (preferred while Next may be stopped):** CLI against SQLite, optional launchd every 15 minutes. Sync paths share a `data/sync.lock` so CLI `cron:tick` and the Next dashboard do not interleave SQLite writers (prevents index corruption). If a tick returns 409 / “another sync is running”, wait and retry. If integrity ever fails: stop `dev`, run `npm run db:repair`.
 
 ```bash
 npm run cron:tick
