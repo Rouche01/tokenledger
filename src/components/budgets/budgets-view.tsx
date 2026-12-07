@@ -493,8 +493,9 @@ export function BudgetsView({
             <h2 className="text-lg font-semibold">Recent deliveries</h2>
             <div className="overflow-hidden rounded-lg border border-border bg-card">
               <p className="px-5 py-4 text-sm text-muted-foreground">
-                Delivery history appears after you run alert checks. Cron can
-                hit /api/cron/sync then alerts; the button above runs checks now.
+                Delivery history appears after you run alert checks. Scheduled
+                cron:tick /api/cron/sync runs sync then alerts; the button above
+                runs checks now.
               </p>
             </div>
             <p className="text-xs text-muted-foreground">

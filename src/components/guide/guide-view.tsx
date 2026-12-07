@@ -260,6 +260,10 @@ export function GuideView() {
               ingest records app traffic with project / agent / feature so
               Explore can attribute spend — use it when sync cannot (Gemini,
               Fal image calls mid-request, or any LLM call you want tagged).
+              Schedule a full sync + alerts with{" "}
+              <span className="font-mono text-xs">npm run cron:tick</span>{" "}
+              (launchd sample in the README) or, when the app is always on,{" "}
+              <span className="font-mono text-xs">POST /api/cron/sync</span>.
             </p>
             <Callout>
               Each connection is a (provider, key label) pair. Keep jobsync and

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Tokenledger local cron — sync all providers + alerts every 15 minutes.
+
+  1. mkdir -p ~/Library/Logs/tokenledger
+  2. Copy this file, replace REPLACE_REPO_ROOT with your absolute clone path
+     (e.g. /Users/you/Projects/tokenledger).
+  3. cp com.tokenledger.cron-tick.plist ~/Library/LaunchAgents/
+  4. launchctl load ~/Library/LaunchAgents/com.tokenledger.cron-tick.plist
+  5. Immediate run: launchctl start com.tokenledger.cron-tick
+
+  Unload: launchctl unload ~/Library/LaunchAgents/com.tokenledger.cron-tick.plist
+-->
+<plist version="1.0">
+  <dict>
+    <key>Label</key>
+    <string>com.tokenledger.cron-tick</string>
+    <key>WorkingDirectory</key>
+    <string>REPLACE_REPO_ROOT</string>
+    <key>ProgramArguments</key>
+    <array>
+      <string>/bin/bash</string>
+      <string>REPLACE_REPO_ROOT/scripts/cron-tick.sh</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>900</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>REPLACE_HOME/Library/Logs/tokenledger/cron-tick.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>REPLACE_HOME/Library/Logs/tokenledger/cron-tick.err.log</string>
+  </dict>
+</plist>

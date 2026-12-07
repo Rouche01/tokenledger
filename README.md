@@ -332,6 +332,7 @@ Guide → Sync & ingest has the same recipe. npm publish / HTTP MCP (`TOKENLEDGE
 | `npm run sync:deepseek` | Sync DeepSeek USD prepaid balance |
 | `npm run sync:fal` | Sync Fal billing events + credits (+ reconcile ingest costs) |
 | `npm run reconcile:fal` | Backfill Fal ingest costs from existing billing sync rows |
+| `npm run cron:tick` | Sync all providers + run alerts (local scheduler / launchd) |
 | `npm run ingest` | Log a tagged usage event to SQLite |
 | `npm run check:fal-reconcile` | Fixture check for Fal request-id match + reconcile |
 | `npm run mcp` | Ingest setup MCP (stdio; Cursor `mcp.json`) |
@@ -365,12 +366,34 @@ npm run alerts:test-telegram
 # npm run alerts:test-telegram -- --chat-id=123 --message="hello"
 ```
 
-**Cron** (sync all providers + run alerts):
+**Cron** (sync all providers + run alerts — same `runCronTick` either way):
+
+**Local (preferred while Next may be stopped):** CLI against SQLite, optional launchd every 15 minutes.
+
+```bash
+npm run cron:tick
+# or nvm-safe wrapper for launchd:
+./scripts/cron-tick.sh
+
+mkdir -p ~/Library/Logs/tokenledger
+# Edit scripts/launchd/com.tokenledger.cron-tick.plist.example:
+#   REPLACE_REPO_ROOT → absolute path to this clone
+#   REPLACE_HOME → your home directory (e.g. /Users/you)
+cp scripts/launchd/com.tokenledger.cron-tick.plist.example \
+  ~/Library/LaunchAgents/com.tokenledger.cron-tick.plist
+# (after editing the copied plist)
+launchctl load ~/Library/LaunchAgents/com.tokenledger.cron-tick.plist
+launchctl start com.tokenledger.cron-tick   # optional immediate run
+```
+
+**Hosted / always-on:** platform cron (Cloudflare, Vercel, systemd, …) should POST the HTTP route — not the CLI.
 
 ```bash
 curl -s -X POST http://127.0.0.1:3000/api/cron/sync \
   -H "Authorization: Bearer $TOKENLEDGER_CRON_SECRET"
 ```
+
+Set `TOKENLEDGER_CRON_SECRET` when exposing that route beyond localhost. Platform wiring is out of scope for the local launchd sample.
 
 ## Status
 
