@@ -16,6 +16,12 @@ const meta = {
   agent: "check-from-response",
 };
 
+const chatPayload = {
+  id: "chatcmpl-dispatch",
+  model: "gpt-4.1-mini",
+  usage: { prompt_tokens: 10, completion_tokens: 5 },
+};
+
 const openai = fromOpenAIResponse(
   {
     id: "chatcmpl-test",
@@ -47,14 +53,12 @@ const anthropic = fromAnthropicResponse(
   { ...meta, project: "stylens", keyLabel: "stylens", source: "agent" },
 );
 
-const viaDispatch = fromProviderResponse(
+const viaDispatch = fromProviderResponse("openai", chatPayload, meta);
+const viaDispatchChat = fromProviderResponse(
   "openai",
-  {
-    id: "chatcmpl-dispatch",
-    model: "gpt-4.1-mini",
-    usage: { prompt_tokens: 10, completion_tokens: 5 },
-  },
+  chatPayload,
   meta,
+  "chat",
 );
 
 let failed = false;
@@ -65,6 +69,13 @@ try {
   // expected — no usage
 }
 
+let rejectedMediaKind = false;
+try {
+  fromProviderResponse("openai", chatPayload, meta, "images");
+} catch {
+  rejectedMediaKind = true;
+}
+
 console.log(
   JSON.stringify(
     {
@@ -72,7 +83,9 @@ console.log(
       openrouter,
       anthropic,
       viaDispatch,
+      viaDispatchChat,
       rejectsEmptyUsage: !failed,
+      rejectsUnimplementedKind: rejectedMediaKind,
     },
     null,
     2,
@@ -81,5 +94,10 @@ console.log(
 
 if (failed) {
   console.error("expected empty-usage OpenAI response to throw");
+  process.exit(1);
+}
+
+if (!rejectedMediaKind) {
+  console.error("expected kind=images to throw until media parsers ship");
   process.exit(1);
 }

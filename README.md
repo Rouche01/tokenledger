@@ -129,7 +129,7 @@ Two read paths on purpose — do **not** expect them to match dollar-for-dollar 
 
 ### Response → ingest helpers
 
-Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput`. This is **not** a universal webhook — `adapter` must be `openai` | `openrouter` | `anthropic`.
+Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput`. This is **not** a universal webhook — `adapter` must be `openai` | `openrouter` | `anthropic`. Optional `kind` defaults to `chat` (token usage). Reserved: `images` | `embeddings` — until those parsers ship, POST a hand-built event to `/api/ingest` instead.
 
 **In-process** (same Node app / sidecar that can import Tokenledger):
 
@@ -138,6 +138,7 @@ import { ingestFromResponse } from "@/lib/ingest/from-response";
 
 ingestFromResponse({
   adapter: "openrouter",
+  // kind: "chat", // default
   response: llmJson, // raw chat completion object
   meta: { project: "stylens", keyLabel: "stylens", agent: "style-analysis", feature: "tryon" },
 });
@@ -150,6 +151,7 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \
   -H 'content-type: application/json' \
   -d '{
     "adapter":"openrouter",
+    "kind":"chat",
     "project":"stylens",
     "keyLabel":"stylens",
     "agent":"style-analysis",
@@ -172,6 +174,44 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest/from-response \
 ```
 
 Same auth as `/api/ingest` (`TOKENLEDGER_INGEST_SECRET` via Bearer or `x-tokenledger-ingest-secret`).
+
+### Hand-built image / embed events
+
+Non-token APIs (OpenAI Images, Replicate/Jina embeds, Fal, …) use `POST /api/ingest` with an explicit `unitType`. Same vendor `provider` slug as Connections — do not invent `openai-images`.
+
+```bash
+# OpenAI Images (avatar edits, generations, …)
+curl -s -X POST http://127.0.0.1:3000/api/ingest \
+  -H 'content-type: application/json' \
+  -d '{
+    "provider":"openai",
+    "model":"gpt-image-1",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"avatar-twin",
+    "feature":"avatar",
+    "source":"middleware",
+    "unitType":"image",
+    "units":1,
+    "externalId":"optional-vendor-id"
+  }'
+
+# Embeddings (Replicate / Jina / …)
+curl -s -X POST http://127.0.0.1:3000/api/ingest \
+  -H 'content-type: application/json' \
+  -d '{
+    "provider":"replicate",
+    "model":"dinov3",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"closet-embed",
+    "feature":"identity",
+    "source":"middleware",
+    "unitType":"embed",
+    "units":1,
+    "externalId":"prediction-…"
+  }'
+```
 
 ### Ingest setup MCP (coding agents)
 

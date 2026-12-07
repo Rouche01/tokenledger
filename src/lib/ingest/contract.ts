@@ -4,9 +4,13 @@
  */
 import { UNIT_TYPES } from "@/db/schema";
 import { PROJECT_PRESETS } from "@/lib/ingest/defaults";
-import { RESPONSE_ADAPTERS } from "@/lib/ingest/from-response/dispatch";
+import {
+  DEFAULT_RESPONSE_KIND,
+  RESPONSE_ADAPTERS,
+  RESPONSE_KINDS,
+} from "@/lib/ingest/from-response/dispatch";
 
-export const INGEST_CONTRACT_VERSION = 1 as const;
+export const INGEST_CONTRACT_VERSION = 2 as const;
 
 export const INGEST_ENV = {
   url: "TOKENLEDGER_URL",
@@ -33,11 +37,15 @@ export const INGEST_ENDPOINTS = {
     method: "POST",
     path: "/api/ingest/from-response",
     summary:
-      "LLM calls. Send adapter + raw provider JSON; Tokenledger extracts model, tokens, and cost. Prefer responses with a stable id.",
+      "LLM calls. Send adapter + raw provider JSON (+ optional kind, default chat); Tokenledger extracts model, tokens, and cost. Prefer responses with a stable id. Media kinds (images/embeddings) are reserved — use hand-built /api/ingest until parsers ship.",
   },
 } as const;
 
 export const INGEST_RESPONSE_ADAPTERS = RESPONSE_ADAPTERS;
+
+export const INGEST_RESPONSE_KINDS = RESPONSE_KINDS;
+
+export const INGEST_DEFAULT_RESPONSE_KIND = DEFAULT_RESPONSE_KIND;
 
 export const INGEST_UNIT_TYPES = UNIT_TYPES;
 
@@ -103,6 +111,8 @@ export type IngestContract = {
   auth: typeof INGEST_AUTH;
   endpoints: typeof INGEST_ENDPOINTS;
   responseAdapters: readonly string[];
+  responseKinds: readonly string[];
+  defaultResponseKind: typeof INGEST_DEFAULT_RESPONSE_KIND;
   unitTypes: readonly string[];
   tagFields: typeof INGEST_TAG_FIELDS;
   projectPresets: string[];
@@ -119,6 +129,8 @@ export function getIngestContract(): IngestContract {
     auth: INGEST_AUTH,
     endpoints: INGEST_ENDPOINTS,
     responseAdapters: [...INGEST_RESPONSE_ADAPTERS],
+    responseKinds: [...INGEST_RESPONSE_KINDS],
+    defaultResponseKind: INGEST_DEFAULT_RESPONSE_KIND,
     unitTypes: [...INGEST_UNIT_TYPES],
     tagFields: INGEST_TAG_FIELDS,
     projectPresets: Object.keys(PROJECT_PRESETS).filter(
@@ -135,6 +147,7 @@ export function formatIngestContractMarkdown(
   contract: IngestContract = getIngestContract(),
 ): string {
   const adapters = contract.responseAdapters.join(" | ");
+  const kinds = contract.responseKinds.join(" | ");
   const units = contract.unitTypes.join(" | ");
   const tags = contract.tagFields
     .map(
@@ -166,6 +179,10 @@ export function formatIngestContractMarkdown(
 ## from-response adapters
 
 \`${adapters}\`
+
+## from-response kinds
+
+\`${kinds}\` (default \`${contract.defaultResponseKind}\`). Only \`${contract.defaultResponseKind}\` is implemented today; for images/embeds use hand-built \`POST /api/ingest\` with \`unitType: image|embed\`.
 
 ## unitType values
 
@@ -225,5 +242,49 @@ export function curlEventExample(
     "unitType":"image",
     "units":1,
     "externalId":"fal-req-…"
+  }'`;
+}
+
+/** Hand-built OpenAI Images spend (until from-response kind=images ships). */
+export function curlImageEventExample(
+  baseUrl: string = INGEST_ENV.defaultUrl,
+): string {
+  const { path } = INGEST_ENDPOINTS.event;
+  return `curl -s -X POST ${baseUrl}${path} \\
+  -H 'content-type: application/json' \\
+  -H "authorization: Bearer $${INGEST_ENV.secret}" \\
+  -d '{
+    "provider":"openai",
+    "model":"gpt-image-1",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"avatar-twin",
+    "feature":"avatar",
+    "source":"middleware",
+    "unitType":"image",
+    "units":1,
+    "externalId":"optional-vendor-id"
+  }'`;
+}
+
+/** Hand-built embed spend (Replicate / Jina / etc.). */
+export function curlEmbedEventExample(
+  baseUrl: string = INGEST_ENV.defaultUrl,
+): string {
+  const { path } = INGEST_ENDPOINTS.event;
+  return `curl -s -X POST ${baseUrl}${path} \\
+  -H 'content-type: application/json' \\
+  -H "authorization: Bearer $${INGEST_ENV.secret}" \\
+  -d '{
+    "provider":"replicate",
+    "model":"dinov3",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"closet-embed",
+    "feature":"identity",
+    "source":"middleware",
+    "unitType":"embed",
+    "units":1,
+    "externalId":"prediction-…"
   }'`;
 }

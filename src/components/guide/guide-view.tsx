@@ -2,13 +2,17 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import {
+  curlEmbedEventExample,
   curlEventExample,
   curlFromResponseExample,
+  curlImageEventExample,
   INGEST_AUTH,
+  INGEST_DEFAULT_RESPONSE_KIND,
   INGEST_ENDPOINTS,
   INGEST_ENV,
   INGEST_HYBRID_ATTRIBUTION,
   INGEST_RESPONSE_ADAPTERS,
+  INGEST_RESPONSE_KINDS,
   INGEST_SOFT_ENABLE,
   INGEST_UNIT_TYPES,
 } from "@/lib/ingest/contract";
@@ -16,6 +20,7 @@ import {
 import { GuideToc } from "./guide-toc";
 
 const ADAPTERS_LABEL = INGEST_RESPONSE_ADAPTERS.join(" | ");
+const KINDS_LABEL = INGEST_RESPONSE_KINDS.join(" | ");
 const UNIT_TYPES_LABEL = INGEST_UNIT_TYPES.join(" | ");
 const FROM_RESPONSE_LABEL = `${INGEST_ENDPOINTS.fromResponse.method} ${INGEST_ENDPOINTS.fromResponse.path}`;
 const EVENT_LABEL = `${INGEST_ENDPOINTS.event.method} ${INGEST_ENDPOINTS.event.path}`;
@@ -234,6 +239,14 @@ export function GuideView() {
               <Field label={FROM_RESPONSE_LABEL}>
                 {INGEST_ENDPOINTS.fromResponse.summary} Adapters:{" "}
                 <span className="font-mono text-xs">{ADAPTERS_LABEL}</span>.
+                Optional{" "}
+                <span className="font-mono text-xs">kind</span>:{" "}
+                <span className="font-mono text-xs">{KINDS_LABEL}</span>{" "}
+                (default{" "}
+                <span className="font-mono text-xs">
+                  {INGEST_DEFAULT_RESPONSE_KIND}
+                </span>
+                ).
               </Field>
               <Field label={EVENT_LABEL}>
                 {INGEST_ENDPOINTS.event.summary}{" "}
@@ -265,13 +278,22 @@ export function GuideView() {
               Copy-paste
             </h3>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              LLM (from-response):
+              LLM (from-response, kind defaults to chat):
             </p>
             <CodeBlock>{curlFromResponseExample()}</CodeBlock>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              Fal / image (explicit event):
+              Fal / hosted image (explicit event):
             </p>
             <CodeBlock>{curlEventExample()}</CodeBlock>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              OpenAI Images hand-built (until{" "}
+              <span className="font-mono text-xs">kind: images</span> ships):
+            </p>
+            <CodeBlock>{curlImageEventExample()}</CodeBlock>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              Embed hand-built (Replicate / Jina / …):
+            </p>
+            <CodeBlock>{curlEmbedEventExample()}</CodeBlock>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
               Local CLI (writes SQLite; server optional):{" "}
               <span className="font-mono text-xs">

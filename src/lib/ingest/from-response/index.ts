@@ -3,9 +3,12 @@ export { fromOpenAIResponse } from "./openai";
 export { fromOpenRouterResponse } from "./openrouter";
 export { fromAnthropicResponse } from "./anthropic";
 export {
+  DEFAULT_RESPONSE_KIND,
   RESPONSE_ADAPTERS,
+  RESPONSE_KINDS,
   fromProviderResponse,
   type ResponseAdapter,
+  type ResponseKind,
 } from "./dispatch";
 export {
   ingestFromResponse,
