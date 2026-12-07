@@ -6,6 +6,7 @@ import {
   curlEventExample,
   curlFromResponseExample,
   curlImageEventExample,
+  curlJinaEmbedEventExample,
   INGEST_AUTH,
   INGEST_DEFAULT_RESPONSE_KIND,
   INGEST_ENDPOINTS,
@@ -94,6 +95,28 @@ const PROVIDERS = [
       "Key verification only; credit balance is not on the API token. Log predictions with tagged ingest (unitType image or embed).",
     gotcha:
       "No public bill sync yet — use POST /api/ingest for project attribution.",
+  },
+  {
+    name: "Jina",
+    where: (
+      <>
+        Create a key at{" "}
+        <a
+          href="https://jina.ai/api-dashboard/key-manager"
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary hover:underline"
+        >
+          jina.ai/api-dashboard/key-manager
+        </a>{" "}
+        (starts with{" "}
+        <span className="font-mono text-xs">jina_</span>).
+      </>
+    ),
+    syncs:
+      "Key verification via a tiny embeddings probe; no usage-history API. Log production embeds with tagged ingest (unitType=embed).",
+    gotcha:
+      "Sync burns a few tokens to verify the key — prefer infrequent sync; project spend comes from ingest.",
   },
 ] as const;
 
@@ -313,9 +336,13 @@ export function GuideView() {
             </p>
             <CodeBlock>{curlImageEventExample()}</CodeBlock>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              Embed hand-built (Replicate / Jina / …):
+              Embed hand-built (Replicate):
             </p>
             <CodeBlock>{curlEmbedEventExample()}</CodeBlock>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              Embed hand-built (Jina):
+            </p>
+            <CodeBlock>{curlJinaEmbedEventExample()}</CodeBlock>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
               Local CLI (writes SQLite; server optional):{" "}
               <span className="font-mono text-xs">

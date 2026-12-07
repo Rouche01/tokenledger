@@ -288,3 +288,25 @@ export function curlEmbedEventExample(
     "externalId":"prediction-…"
   }'`;
 }
+
+/** Hand-built Jina embed spend (same shape; provider slug = jina). */
+export function curlJinaEmbedEventExample(
+  baseUrl: string = INGEST_ENV.defaultUrl,
+): string {
+  const { path } = INGEST_ENDPOINTS.event;
+  return `curl -s -X POST ${baseUrl}${path} \\
+  -H 'content-type: application/json' \\
+  -H "authorization: Bearer $${INGEST_ENV.secret}" \\
+  -d '{
+    "provider":"jina",
+    "model":"jina-embeddings-v3",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"closet-embed",
+    "feature":"identity",
+    "source":"middleware",
+    "unitType":"embed",
+    "units":1,
+    "externalId":"optional-request-id"
+  }'`;
+}

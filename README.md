@@ -77,6 +77,7 @@ npm run sync:openai
 npm run sync:anthropic
 npm run sync:gemini
 npm run sync:replicate
+npm run sync:jina
 npm run sync:fal
 ```
 
@@ -88,6 +89,7 @@ OPENAI_ADMIN_API_KEY=sk-admin-... npm run sync:openai -- --from-env --key-label 
 ANTHROPIC_ADMIN_API_KEY=sk-ant-admin01-... npm run sync:anthropic -- --from-env --key-label stylens
 GEMINI_API_KEY=AIza... npm run sync:gemini -- --from-env --key-label jobsync
 REPLICATE_API_TOKEN=r8_... npm run sync:replicate -- --from-env --key-label stylens
+JINA_API_KEY=jina_... npm run sync:jina -- --from-env --key-label stylens
 FAL_KEY=... npm run sync:fal -- --from-env --key-label stylens
 ```
 
@@ -213,6 +215,21 @@ curl -s -X POST http://127.0.0.1:3000/api/ingest \
     "units":1,
     "externalId":"prediction-…"
   }'
+
+curl -s -X POST http://127.0.0.1:3000/api/ingest \
+  -H 'content-type: application/json' \
+  -d '{
+    "provider":"jina",
+    "model":"jina-embeddings-v3",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"closet-embed",
+    "feature":"identity",
+    "source":"middleware",
+    "unitType":"embed",
+    "units":1,
+    "externalId":"optional-request-id"
+  }'
 ```
 
 ### Ingest setup MCP (coding agents)
@@ -259,6 +276,7 @@ Guide → Sync & ingest has the same recipe. npm publish / HTTP MCP (`TOKENLEDGE
 | `npm run sync:anthropic` | Sync Anthropic cost report from DB |
 | `npm run sync:gemini` | Verify Gemini key (no usage pull) |
 | `npm run sync:replicate` | Verify Replicate token (no bill pull) |
+| `npm run sync:jina` | Verify Jina key (tiny embeddings probe) |
 | `npm run sync:fal` | Sync Fal billing events + credits |
 | `npm run ingest` | Log a tagged usage event to SQLite |
 | `npm run mcp` | Ingest setup MCP (stdio; Cursor `mcp.json`) |
@@ -310,7 +328,7 @@ Shippable for local personal / small-team use:
 - Tagged ingest API + CLI; hybrid attribution (By project prefers ingest, else sync)
 - In-app Guide at `/guide`
 
-Possible next: Jina / DeepSeek, hosted deploy notes.
+Possible next: DeepSeek, hosted deploy notes.
 
 ## License
 

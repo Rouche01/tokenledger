@@ -77,9 +77,18 @@ const PROVIDERS = [
     tip: "API token from replicate.com/account/api-tokens. Sync verifies the key; there is no public bill API — log predictions with tagged ingest (unitType image|embed).",
     defaultProject: "stylens",
   },
+  {
+    slug: "jina",
+    title: "Jina",
+    blurb: "Key verify only · embed spend via ingest",
+    formTitle: "Connect Jina",
+    placeholder: "jina_…",
+    tip: "API key from jina.ai/api-dashboard/key-manager. Sync verifies with a tiny embeddings probe; log production embeds via tagged ingest (unitType=embed).",
+    defaultProject: "stylens",
+  },
 ] as const;
 
-const COMING = ["DeepSeek", "Jina"] as const;
+const COMING = ["DeepSeek"] as const;
 
 export function AddProviderForm({
   initialProvider = "openrouter",
