@@ -25,6 +25,7 @@ const CATALOG = [
   { slug: "fal", title: "Fal", hint: "Billing events · stylens vision (grounding / segment / matte / packshot / tryon)." },
   { slug: "replicate", title: "Replicate", hint: "Key verify only · spend via tagged ingest (image/embed)." },
   { slug: "jina", title: "Jina", hint: "Key verify only · embed spend via tagged ingest." },
+  { slug: "deepseek", title: "DeepSeek", hint: "Prepaid USD balance · chat via from-response." },
 ] as const;
 
 const PLACEHOLDERS: Record<string, string> = {
@@ -35,6 +36,7 @@ const PLACEHOLDERS: Record<string, string> = {
   fal: "fal key (billing:usage:read)",
   replicate: "r8_…",
   jina: "jina_…",
+  deepseek: "sk-…",
 };
 
 export async function ConnectionsView() {
@@ -139,6 +141,7 @@ function EmptyConnections() {
           ["Fal", "Billing events · stylens vision"],
           ["Replicate", "Key verify only · spend via tagged ingest"],
           ["Jina", "Key verify only · embed spend via ingest"],
+          ["DeepSeek", "Prepaid USD balance · chat via ingest"],
         ].map(([name, desc]) => (
           <div
             key={name}
@@ -150,7 +153,7 @@ function EmptyConnections() {
         ))}
       </div>
       <p className="border-t border-border pt-4 text-sm text-muted-foreground">
-        v1: OpenRouter, OpenAI, Anthropic, Gemini, Fal, Replicate, Jina · DeepSeek later.
+        v1: OpenRouter, OpenAI, Anthropic, Gemini, Fal, Replicate, Jina, DeepSeek.
       </p>
     </section>
   );

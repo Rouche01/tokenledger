@@ -120,6 +120,27 @@ const PROVIDERS = [
     gotcha:
       "Sync burns a few tokens to verify the key — prefer infrequent sync; project spend comes from ingest.",
   },
+  {
+    name: "DeepSeek",
+    where: (
+      <>
+        Create a key at{" "}
+        <a
+          href="https://platform.deepseek.com/api_keys"
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary hover:underline"
+        >
+          platform.deepseek.com/api_keys
+        </a>
+        .
+      </>
+    ),
+    syncs:
+      "Prepaid wallet via GET /user/balance (USD when present). No usage-history API.",
+    gotcha:
+      "Log chat with from-response adapter=deepseek (OpenAI-compatible JSON). CNY-only wallets leave USD balance empty.",
+  },
 ] as const;
 
 function Callout({ children }: { children: ReactNode }) {

@@ -10,7 +10,7 @@ import {
   RESPONSE_KINDS,
 } from "@/lib/ingest/from-response/dispatch";
 
-export const INGEST_CONTRACT_VERSION = 4 as const;
+export const INGEST_CONTRACT_VERSION = 5 as const;
 
 export const INGEST_ENV = {
   url: "TOKENLEDGER_URL",

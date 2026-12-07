@@ -1,4 +1,5 @@
 import { fromAnthropicResponse } from "./anthropic";
+import { fromDeepSeekResponse } from "./deepseek";
 import { fromOpenAIResponse } from "./openai";
 import { fromOpenAIEmbeddingsResponse } from "./openai-embeddings";
 import { fromOpenAIImagesResponse } from "./openai-images";
@@ -9,6 +10,7 @@ export const RESPONSE_ADAPTERS = [
   "openai",
   "openrouter",
   "anthropic",
+  "deepseek",
 ] as const;
 
 export type ResponseAdapter = (typeof RESPONSE_ADAPTERS)[number];
@@ -49,6 +51,7 @@ export function fromProviderResponse(
         return fromOpenAIImagesResponse(res, meta);
       case "openrouter":
       case "anthropic":
+      case "deepseek":
         return rejectMediaKind("images", adapter);
       default: {
         const _exhaustive: never = adapter;
@@ -63,6 +66,7 @@ export function fromProviderResponse(
         return fromOpenAIEmbeddingsResponse(res, meta);
       case "openrouter":
       case "anthropic":
+      case "deepseek":
         return rejectMediaKind("embeddings", adapter);
       default: {
         const _exhaustive: never = adapter;
@@ -78,6 +82,8 @@ export function fromProviderResponse(
       return fromOpenRouterResponse(res, meta);
     case "anthropic":
       return fromAnthropicResponse(res, meta);
+    case "deepseek":
+      return fromDeepSeekResponse(res, meta);
     default: {
       const _exhaustive: never = adapter;
       throw new Error(`Unknown response adapter: ${String(_exhaustive)}`);

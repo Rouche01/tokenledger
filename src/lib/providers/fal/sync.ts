@@ -13,6 +13,7 @@ import {
 } from "./client";
 import { featureForFalEndpoint } from "./models";
 import { falBillingExternalId } from "./match";
+import { reconcileFalIngestCosts } from "./reconcile";
 import type { FalBillingEvent } from "./types";
 import {
   getPrimaryProvider,
@@ -33,6 +34,11 @@ export type FalSyncResult = {
   totalUsd: number;
   balanceUsd: number | null;
   mode: "billing_events";
+  reconcile: {
+    matched: number;
+    updated: number;
+    unmatchedSync: number;
+  };
 };
 
 function unitTypeFromFal(unit: string | undefined): UnitType {
@@ -132,12 +138,14 @@ export async function syncFalProvider(
     }
 
     recordBalance(provider.id, balanceUsd);
+    const reconcile = reconcileFalIngestCosts({ providerId: provider.id });
     markSyncOk(provider.id, {
       mode: "billing_events",
       costRows: eventRows,
       eventRows,
       totalUsd,
       balanceUsd,
+      reconcile,
     });
 
     return {
@@ -147,6 +155,11 @@ export async function syncFalProvider(
       totalUsd,
       balanceUsd,
       mode: "billing_events",
+      reconcile: {
+        matched: reconcile.matched,
+        updated: reconcile.updated,
+        unmatchedSync: reconcile.unmatchedSync,
+      },
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

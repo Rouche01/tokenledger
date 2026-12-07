@@ -5,6 +5,7 @@
  */
 import {
   fromAnthropicResponse,
+  fromDeepSeekResponse,
   fromOpenAIEmbeddingsResponse,
   fromOpenAIImagesResponse,
   fromOpenAIResponse,
@@ -61,6 +62,15 @@ const viaDispatchChat = fromProviderResponse(
   chatPayload,
   meta,
   "chat",
+);
+
+const deepseek = fromDeepSeekResponse(
+  {
+    id: "ds-test",
+    model: "deepseek-chat",
+    usage: { prompt_tokens: 9, completion_tokens: 4, total_tokens: 13 },
+  },
+  { ...meta, project: "jobsync", keyLabel: "jobsync" },
 );
 
 const imagesDalle = fromOpenAIImagesResponse(
@@ -171,6 +181,7 @@ console.log(
       anthropic,
       viaDispatch,
       viaDispatchChat,
+      deepseek,
       imagesDalle,
       imagesGpt,
       embeddingsThin,
@@ -235,5 +246,10 @@ if (
   embeddingsViaDispatch.units !== 1
 ) {
   console.error("expected dispatch embeddings → unitType embed units=1");
+  process.exit(1);
+}
+
+if (deepseek.provider !== "deepseek" || deepseek.unitType !== "tokens") {
+  console.error("expected deepseek adapter → provider deepseek unitType tokens");
   process.exit(1);
 }

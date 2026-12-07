@@ -86,9 +86,16 @@ const PROVIDERS = [
     tip: "API key from jina.ai/api-dashboard/key-manager. Sync verifies with a tiny embeddings probe; log production embeds via tagged ingest (unitType=embed).",
     defaultProject: "stylens",
   },
+  {
+    slug: "deepseek",
+    title: "DeepSeek",
+    blurb: "Prepaid USD balance · chat via from-response",
+    formTitle: "Connect DeepSeek",
+    placeholder: "sk-…",
+    tip: "API key from platform.deepseek.com. Sync reads GET /user/balance (USD when present). No usage history — log chat with adapter=deepseek (OpenAI-compatible JSON).",
+    defaultProject: "jobsync",
+  },
 ] as const;
-
-const COMING = ["DeepSeek"] as const;
 
 export function AddProviderForm({
   initialProvider = "openrouter",
@@ -249,9 +256,6 @@ export function AddProviderForm({
                       {meta.blurb}
                     </p>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Later: {COMING.join(" · ")}
-                  </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {PROVIDERS.map((p) => {

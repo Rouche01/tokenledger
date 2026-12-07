@@ -78,6 +78,7 @@ npm run sync:anthropic
 npm run sync:gemini
 npm run sync:replicate
 npm run sync:jina
+npm run sync:deepseek
 npm run sync:fal
 ```
 
@@ -90,6 +91,7 @@ ANTHROPIC_ADMIN_API_KEY=sk-ant-admin01-... npm run sync:anthropic -- --from-env 
 GEMINI_API_KEY=AIza... npm run sync:gemini -- --from-env --key-label jobsync
 REPLICATE_API_TOKEN=r8_... npm run sync:replicate -- --from-env --key-label stylens
 JINA_API_KEY=jina_... npm run sync:jina -- --from-env --key-label stylens
+DEEPSEEK_API_KEY=sk-... npm run sync:deepseek -- --from-env --key-label jobsync
 FAL_KEY=... npm run sync:fal -- --from-env --key-label stylens
 ```
 
@@ -133,7 +135,7 @@ Two read paths on purpose — do **not** expect them to match dollar-for-dollar 
 
 ### Response → ingest helpers
 
-Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput`. This is **not** a universal webhook — `adapter` must be `openai` | `openrouter` | `anthropic`. Optional `kind` defaults to `chat` (token usage). `kind: "images"` and `kind: "embeddings"` work with `adapter: "openai"`. Replicate/Jina embeds still use hand-built `/api/ingest`.
+Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput`. This is **not** a universal webhook — `adapter` must be `openai` | `openrouter` | `anthropic` | `deepseek`. Optional `kind` defaults to `chat` (token usage). `kind: "images"` and `kind: "embeddings"` work with `adapter: "openai"`. DeepSeek chat reuses the OpenAI-compatible parser (`adapter: "deepseek"`). Replicate/Jina embeds still use hand-built `/api/ingest`.
 
 **In-process** (same Node app / sidecar that can import Tokenledger):
 
@@ -325,7 +327,8 @@ Guide → Sync & ingest has the same recipe. npm publish / HTTP MCP (`TOKENLEDGE
 | `npm run sync:gemini` | Verify Gemini key (no usage pull) |
 | `npm run sync:replicate` | Verify Replicate token (no bill pull) |
 | `npm run sync:jina` | Verify Jina key (tiny embeddings probe) |
-| `npm run sync:fal` | Sync Fal billing events + credits |
+| `npm run sync:deepseek` | Sync DeepSeek USD prepaid balance |
+| `npm run sync:fal` | Sync Fal billing events + credits (+ reconcile ingest costs) |
 | `npm run ingest` | Log a tagged usage event to SQLite |
 | `npm run mcp` | Ingest setup MCP (stdio; Cursor `mcp.json`) |
 | `npm run alerts:check` | Evaluate budgets / low balance / spikes |
@@ -376,7 +379,9 @@ Shippable for local personal / small-team use:
 - Tagged ingest API + CLI; hybrid attribution (By project prefers ingest, else sync)
 - In-app Guide at `/guide`
 
-Possible next: DeepSeek, hosted deploy notes.
+Possible next: pricing polish for embed/image estimates, hosted deploy notes.
+
+**Bill-sync reality:** Replicate / Jina / Gemini still have no public usage-cost API on API keys (verify-only). DeepSeek syncs prepaid USD balance only. Fal is the dual-path slug that reconciles billing → tagged ingest after sync.
 
 ## License
 
