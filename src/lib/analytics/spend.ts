@@ -126,12 +126,7 @@ export async function getOverviewMetrics(organizationId: string) {
       events: sql<number>`count(*)`,
     })
     .from(usageEvents)
-    .where(
-      and(
-        eq(usageEvents.organizationId, organizationId),
-        gte(usageEvents.occurredAt, mtdStart),
-      ),
-    )
+    .where(filterClause(organizationId, { from: mtdStart }))
     .get();
 
   const week = db
@@ -139,12 +134,7 @@ export async function getOverviewMetrics(organizationId: string) {
       total: sql<number>`coalesce(sum(${usageEvents.costUsd}), 0)`,
     })
     .from(usageEvents)
-    .where(
-      and(
-        eq(usageEvents.organizationId, organizationId),
-        gte(usageEvents.occurredAt, last7),
-      ),
-    )
+    .where(filterClause(organizationId, { from: last7 }))
     .get();
 
   const dayOfMonth = now.getUTCDate();
