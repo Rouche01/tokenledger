@@ -8,6 +8,10 @@ import {
   type ActivityGroupBy,
 } from "@/lib/analytics/activity-rollup";
 import {
+  DEFAULT_PROVIDER_ERROR_WINDOW_HOURS,
+  listRecurringProviderErrors,
+} from "@/lib/analytics/provider-errors";
+import {
   getDailySpend,
   getFilterOptions,
   getLatestBalances,
@@ -28,6 +32,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DailyChart } from "./daily-chart";
 import { ExploreBreakdown } from "./explore-breakdown";
 import { ExploreFilters } from "./explore-filters";
+import { ProviderErrorStrip } from "./provider-error-strip";
 import { RecentActivity } from "./recent-activity";
 import { RelativeSync } from "./relative-sync";
 
@@ -86,6 +91,7 @@ export async function OverviewPanel({
     activity,
     projectFilterAttribution,
     pendingFalBilling,
+    providerErrorClusters,
   ] = await Promise.all([
     getOverviewMetrics(organizationId),
     getSpendByProvider(organizationId, filters),
@@ -97,6 +103,11 @@ export async function OverviewPanel({
     getRecentActivity(organizationId, groupBy, activityLimit, filters),
     getProjectFilterAttribution(organizationId, filters),
     Promise.resolve(countPendingFalIngestBilling(organizationId)),
+    Promise.resolve(
+      listRecurringProviderErrors(organizationId, {
+        windowHours: DEFAULT_PROVIDER_ERROR_WINDOW_HOURS,
+      }),
+    ),
   ]);
 
   const connected = balances
@@ -136,6 +147,11 @@ export async function OverviewPanel({
         </div>
         <Badge variant="outline">Local-first</Badge>
       </section>
+
+      <ProviderErrorStrip
+        clusters={providerErrorClusters}
+        windowHours={DEFAULT_PROVIDER_ERROR_WINDOW_HOURS}
+      />
 
       <section className="grid grid-cols-2 gap-4 min-[1000px]:grid-cols-4">
         <MetricCard

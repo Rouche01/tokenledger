@@ -2,7 +2,13 @@
 
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useLayoutEffect, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 
 import type {
   ActivityGroupBy,
@@ -122,6 +128,13 @@ export function RecentActivity({
   }
 
   function setGroupBy(next: ActivityGroupBy) {
+    if (typeof window !== "undefined" && window.location.hash === "#recent") {
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
+    }
     pushParams((sp) => {
       if (next === "model-day") sp.delete("groupBy");
       else sp.set("groupBy", next);
@@ -140,8 +153,21 @@ export function RecentActivity({
     );
   }
 
+  // Soft navigations often skip hash scroll — honor #recent from the error strip.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.hash !== "#recent") return;
+    if (groupBy !== "raw") return;
+    const el = document.getElementById("recent");
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [groupBy]);
+
   return (
-    <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+    <section
+      id="recent"
+      className="flex scroll-mt-24 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+    >
       <header className="shrink-0 flex flex-col gap-3 border-b border-border bg-card px-4 py-4 sm:px-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           <div className="flex flex-col gap-1">
