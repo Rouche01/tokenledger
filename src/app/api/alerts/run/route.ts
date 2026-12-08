@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { runAlertChecks } from "@/lib/alerts/runner";
 import { requireActiveOrgForApi } from "@/lib/auth/org";
 
-/** POST — evaluate budgets / low balance / spikes for the active organization. */
+/** POST — evaluate budgets / low balance / spikes / provider errors for the active organization. */
 export async function POST(req: Request) {
   const auth = await requireActiveOrgForApi(req);
   if (!auth.ok) return auth.response;

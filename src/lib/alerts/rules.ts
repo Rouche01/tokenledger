@@ -142,6 +142,8 @@ export function listAlertRulesPublic(organizationId: string) {
       provider: r.configJson?.provider,
       multiplier: r.configJson?.multiplier,
       windowDays: r.configJson?.windowDays,
+      minCount: r.configJson?.minCount,
+      windowHours: r.configJson?.windowHours,
     },
     lastSyncError: null as string | null,
     createdAt: r.createdAt,

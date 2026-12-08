@@ -9,6 +9,12 @@ import {
   type AlertRule,
   type Budget,
 } from "@/db/schema";
+import {
+  DEFAULT_PROVIDER_ERROR_MIN_COUNT,
+  DEFAULT_PROVIDER_ERROR_WINDOW_HOURS,
+  listRecurringProviderErrors,
+  providerErrorClusterKey,
+} from "@/lib/analytics/provider-errors";
 import { getEffectiveBalance } from "@/lib/balances";
 import { formatUsd } from "@/lib/money";
 
@@ -202,6 +208,50 @@ function evalSpike(rule: AlertRule, now: Date): AlertPayload[] {
   ];
 }
 
+function evalProviderError(rule: AlertRule, now: Date): AlertPayload[] {
+  const minCount =
+    typeof rule.configJson.minCount === "number"
+      ? rule.configJson.minCount
+      : DEFAULT_PROVIDER_ERROR_MIN_COUNT;
+  const windowHours =
+    typeof rule.configJson.windowHours === "number"
+      ? rule.configJson.windowHours
+      : DEFAULT_PROVIDER_ERROR_WINDOW_HOURS;
+
+  const clusters = listRecurringProviderErrors(rule.organizationId, {
+    minCount,
+    windowHours,
+    now,
+  });
+  const day = now.toISOString().slice(0, 10);
+
+  return clusters.map((cluster) => {
+    const model = cluster.model?.trim() || "(unknown model)";
+    const errorCode = cluster.errorCode?.trim() || "error";
+    const statusBit =
+      cluster.httpStatus != null ? ` · HTTP ${cluster.httpStatus}` : "";
+    return {
+      kind: "provider_error" as const,
+      title: `Provider errors — ${model}`,
+      body: [
+        `${cluster.count}× ${cluster.provider} · ${model} · ${errorCode}${statusBit} in ${windowHours}h.`,
+        "These calls are not spend — fix the model id or key, then check Recent (raw).",
+      ].join("\n"),
+      fingerprint: `provider_error:${day}:${providerErrorClusterKey(cluster)}`,
+      meta: {
+        provider: cluster.provider,
+        model: cluster.model,
+        errorCode: cluster.errorCode,
+        httpStatus: cluster.httpStatus,
+        count: cluster.count,
+        windowHours,
+        minCount,
+        lastOccurredAt: cluster.lastOccurredAt.toISOString(),
+      },
+    };
+  });
+}
+
 export type RunAlertChecksOptions = {
   /** Limit evaluation to one organization (dashboard trigger). */
   organizationId?: string;
@@ -264,6 +314,8 @@ export async function runAlertChecks(
       payloads = evalLowBalance(rule, now);
     } else if (rule.kind === "spike") {
       payloads = evalSpike(rule, now);
+    } else if (rule.kind === "provider_error") {
+      payloads = evalProviderError(rule, now);
     }
 
     for (const payload of payloads) {

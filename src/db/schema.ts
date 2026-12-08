@@ -30,7 +30,12 @@ export type BudgetScope = (typeof BUDGET_SCOPES)[number];
 export const BUDGET_PERIODS = ["monthly", "weekly", "daily"] as const;
 export type BudgetPeriod = (typeof BUDGET_PERIODS)[number];
 
-export const ALERT_KINDS = ["budget", "low_balance", "spike"] as const;
+export const ALERT_KINDS = [
+  "budget",
+  "low_balance",
+  "spike",
+  "provider_error",
+] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export const ALERT_CHANNELS = [
@@ -265,7 +270,12 @@ export const alertRules = sqliteTable(
     budgetId: integer("budget_id").references(() => budgets.id, {
       onDelete: "cascade",
     }),
-    /** For low_balance: floor USD. For spike: optional multiplier override. */
+    /**
+     * Kind-specific config:
+     * - low_balance: floorUsd, optional provider slug
+     * - spike: multiplier, windowDays
+     * - provider_error: minCount, windowHours
+     */
     configJson: text("config_json", { mode: "json" })
       .$type<Record<string, unknown>>()
       .notNull()

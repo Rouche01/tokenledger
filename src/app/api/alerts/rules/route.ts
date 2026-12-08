@@ -25,6 +25,8 @@ const createSchema = z.object({
       provider: z.string().optional(),
       multiplier: z.number().optional(),
       windowDays: z.number().optional(),
+      minCount: z.number().int().positive().optional(),
+      windowHours: z.number().positive().optional(),
     })
     .optional(),
 });

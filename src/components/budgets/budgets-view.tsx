@@ -37,6 +37,8 @@ type RuleRow = {
     provider?: unknown;
     multiplier?: unknown;
     windowDays?: unknown;
+    minCount?: unknown;
+    windowHours?: unknown;
   };
 };
 
@@ -64,6 +66,8 @@ export function BudgetsView({
   const [botToken, setBotToken] = useState("");
   const [floorUsd, setFloorUsd] = useState("5");
   const [budgetId, setBudgetId] = useState("");
+  const [minCount, setMinCount] = useState("3");
+  const [windowHours, setWindowHours] = useState("24");
 
   const empty = budgets.length === 0 && rules.length === 0;
 
@@ -129,6 +133,12 @@ export function BudgetsView({
     }
     if (ruleKind === "spike") {
       payload.configJson = { multiplier: 2, windowDays: 7 };
+    }
+    if (ruleKind === "provider_error") {
+      payload.configJson = {
+        minCount: Number(minCount) || 3,
+        windowHours: Number(windowHours) || 24,
+      };
     }
     const res = await fetch("/api/alerts/rules", {
       method: "POST",
@@ -283,6 +293,7 @@ export function BudgetsView({
               <option value="budget">budget</option>
               <option value="low_balance">low_balance</option>
               <option value="spike">spike</option>
+              <option value="provider_error">provider_error</option>
             </select>
             <select
               value={channel}
@@ -335,6 +346,34 @@ export function BudgetsView({
               onChange={(e) => setFloorUsd(e.target.value)}
               placeholder="Floor USD"
             />
+          ) : null}
+          {ruleKind === "provider_error" ? (
+            <div className="flex gap-2">
+              <Input
+                type="number"
+                min={1}
+                step="1"
+                value={minCount}
+                onChange={(e) => setMinCount(e.target.value)}
+                placeholder="Min count"
+                aria-label="Minimum error count"
+              />
+              <Input
+                type="number"
+                min={1}
+                step="1"
+                value={windowHours}
+                onChange={(e) => setWindowHours(e.target.value)}
+                placeholder="Window hours"
+                aria-label="Window hours"
+              />
+            </div>
+          ) : null}
+          {ruleKind === "provider_error" ? (
+            <p className="text-xs text-muted-foreground">
+              Fires when the same provider + model + error code hits at least
+              this many times in the window (default 3 / 24h).
+            </p>
           ) : null}
           <div className="flex gap-2">
             <Button type="submit">Save rule</Button>
@@ -462,7 +501,9 @@ export function BudgetsView({
                             ? `budget #${r.budgetId}`
                             : r.kind === "low_balance"
                               ? "OpenRouter"
-                              : r.channel}
+                              : r.kind === "provider_error"
+                                ? `≥${Number(r.config.minCount) || 3} errors / ${Number(r.config.windowHours) || 24}h`
+                                : r.channel}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {r.enabled ? "Enabled" : "Muted"}

@@ -527,7 +527,9 @@ export function GuideView() {
           <section id="alerts" className="scroll-mt-24 border-b border-border py-6">
             <h2 className="text-xl font-semibold tracking-tight">Alerts</h2>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Create budgets and low-balance rules; Telegram delivery is
+              Create budgets, low-balance, spend-spike, and{" "}
+              <span className="font-mono text-xs">provider_error</span> rules
+              (recurring failed calls). Telegram or webhook delivery is
               optional.
             </p>
             <p className="mt-3 text-sm leading-6">
