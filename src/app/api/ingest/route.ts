@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { UNIT_TYPES } from "@/db/schema";
+import { UNIT_TYPES, USAGE_OUTCOMES } from "@/db/schema";
 import { authorizeIngest } from "@/lib/ingest/authorize";
 import { ingestEvent, ingestEvents } from "@/lib/ingest/ingest";
 
@@ -25,6 +25,9 @@ const eventSchema = z.object({
   feature: z.string().nullable().optional(),
   team: z.string().nullable().optional(),
   customer: z.string().nullable().optional(),
+  outcome: z.enum(USAGE_OUTCOMES).optional(),
+  errorCode: z.string().min(1).nullable().optional(),
+  httpStatus: z.number().int().min(100).max(599).nullable().optional(),
 });
 
 const bodySchema = z.union([

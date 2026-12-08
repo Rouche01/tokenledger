@@ -5,7 +5,9 @@ import { db } from "@/db";
 import {
   providers,
   UNIT_TYPES,
+  USAGE_OUTCOMES,
   type UnitType,
+  type UsageOutcome,
   type UsageTags,
 } from "@/db/schema";
 import { mergeTags } from "@/db/tags";
@@ -40,6 +42,10 @@ export type IngestEventInput = {
   feature?: string | null;
   team?: string | null;
   customer?: string | null;
+  /** Default ok. Use error for failed provider calls (cost forced to 0). */
+  outcome?: UsageOutcome | null;
+  errorCode?: string | null;
+  httpStatus?: number | null;
 };
 
 export type IngestEventResult = {
@@ -50,6 +56,9 @@ export type IngestEventResult = {
   model: string | null;
   tags: UsageTags;
   providerId: number | null;
+  outcome: UsageOutcome;
+  errorCode: string | null;
+  httpStatus: number | null;
 };
 
 function parseOccurredAt(value: string | Date | null | undefined): Date {
@@ -162,14 +171,34 @@ export function ingestEvent(input: IngestEventInput): IngestEventResult {
   const inputTokens = input.inputTokens ?? null;
   const outputTokens = input.outputTokens ?? null;
 
+  const rawOutcome = input.outcome?.trim().toLowerCase();
+  let outcome: UsageOutcome = "ok";
+  if (rawOutcome) {
+    if (!(USAGE_OUTCOMES as readonly string[]).includes(rawOutcome)) {
+      throw new Error(`Invalid outcome: ${input.outcome}`);
+    }
+    outcome = rawOutcome as UsageOutcome;
+  }
+
+  const isError = outcome === "error";
+  const errorCode = input.errorCode?.trim() || null;
+  const httpStatus =
+    input.httpStatus != null && Number.isFinite(Number(input.httpStatus))
+      ? Math.trunc(Number(input.httpStatus))
+      : null;
+
   const unitType: UnitType =
     input.unitType && (UNIT_TYPES as readonly string[]).includes(input.unitType)
       ? input.unitType
-      : "tokens";
-  const units = input.units ?? null;
+      : isError
+        ? "request"
+        : "tokens";
+  const units = input.units ?? (isError ? 1 : null);
 
-  let costUsd = input.costUsd;
-  if (costUsd == null || Number.isNaN(Number(costUsd))) {
+  let costUsd: number;
+  if (isError) {
+    costUsd = 0;
+  } else if (input.costUsd == null || Number.isNaN(Number(input.costUsd))) {
     // Prefer provider-reported cost. Else estimate from public rates; else 0
     // (unknown — not “free”). See contract pricing note.
     costUsd =
@@ -181,7 +210,7 @@ export function ingestEvent(input: IngestEventInput): IngestEventResult {
         units,
       }) ?? 0;
   } else {
-    costUsd = Number(costUsd);
+    costUsd = Number(input.costUsd);
   }
 
   const occurredAt = parseOccurredAt(input.occurredAt);
@@ -189,6 +218,9 @@ export function ingestEvent(input: IngestEventInput): IngestEventResult {
     provider,
     model,
     costUsd,
+    outcome,
+    errorCode,
+    httpStatus,
     occurredAt: occurredAt.toISOString(),
     inputTokens,
     outputTokens,
@@ -208,6 +240,9 @@ export function ingestEvent(input: IngestEventInput): IngestEventResult {
     units,
     externalId,
     tags,
+    outcome,
+    errorCode,
+    httpStatus,
   });
 
   return {
@@ -218,6 +253,9 @@ export function ingestEvent(input: IngestEventInput): IngestEventResult {
     model,
     tags,
     providerId: connection?.id ?? null,
+    outcome,
+    errorCode,
+    httpStatus,
   };
 }
 

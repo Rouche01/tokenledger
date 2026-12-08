@@ -145,6 +145,8 @@ Two read paths on purpose — do **not** expect them to match dollar-for-dollar 
 
 **Smoke / fixtures:** set `source: "smoke"` (CLI: `--smoke`). Dashboards, hybrid ingest detection, and budget sums **hide** these by default. Legacy rows whose `agent` contains `smoke` are also hidden. Do not use bare `middleware` for fake curls.
 
+**Failed calls:** `POST /api/ingest` with `outcome: "error"` (+ optional `errorCode`, `httpStatus`). Cost is forced to `0` and excluded from MTD/budgets (same spirit as smoke). Recurring clusters can surface on Overview and via `provider_error` alerts once those land.
+
 ### Response → ingest helpers
 
 Schema-on-write normalizers map **known** provider response shapes to `IngestEventInput`. This is **not** a universal webhook — `adapter` must be `openai` | `openrouter` | `anthropic` | `deepseek`. Optional `kind` defaults to `chat` (token usage). `kind: "images"` and `kind: "embeddings"` work with `adapter: "openai"`. DeepSeek chat reuses the OpenAI-compatible parser (`adapter: "deepseek"`). Replicate/Jina embeds still use hand-built `/api/ingest`.

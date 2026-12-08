@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import {
   curlEmbedEventExample,
   curlEventExample,
+  curlFailureEventExample,
   curlFromResponseExample,
   curlFromResponseEmbeddingsExample,
   curlFromResponseImagesExample,
@@ -14,6 +15,7 @@ import {
   INGEST_ENDPOINTS,
   INGEST_ENV,
   INGEST_HYBRID_ATTRIBUTION,
+  INGEST_OUTCOME_RULE,
   INGEST_PRICING_RULE,
   INGEST_RESPONSE_ADAPTERS,
   INGEST_RESPONSE_KINDS,
@@ -361,6 +363,7 @@ export function GuideView() {
             </p>
             <Callout>{INGEST_HYBRID_ATTRIBUTION}</Callout>
             <Callout>{INGEST_PRICING_RULE}</Callout>
+            <Callout>{INGEST_OUTCOME_RULE}</Callout>
 
             <h3 className="mt-6 text-sm font-semibold tracking-tight">
               Copy-paste
@@ -391,6 +394,12 @@ export function GuideView() {
               Fal / hosted image (explicit event):
             </p>
             <CodeBlock>{curlEventExample()}</CodeBlock>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              Failed provider call (
+              <span className="font-mono text-xs">outcome: error</span>
+              ) — cost forced to $0; excluded from MTD / budgets:
+            </p>
+            <CodeBlock>{curlFailureEventExample()}</CodeBlock>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
               OpenAI Images hand-built (still valid; same{" "}
               <span className="font-mono text-xs">provider: openai</span>):

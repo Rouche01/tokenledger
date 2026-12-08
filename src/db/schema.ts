@@ -20,6 +20,10 @@ export const UNIT_TYPES = [
 ] as const;
 export type UnitType = (typeof UNIT_TYPES)[number];
 
+/** Spend vs failed provider call. Errors stay out of money totals. */
+export const USAGE_OUTCOMES = ["ok", "error"] as const;
+export type UsageOutcome = (typeof USAGE_OUTCOMES)[number];
+
 export const BUDGET_SCOPES = ["global", "provider", "tag"] as const;
 export type BudgetScope = (typeof BUDGET_SCOPES)[number];
 
@@ -130,6 +134,11 @@ export const usageEvents = sqliteTable(
     units: real("units"),
     /** Idempotency key from provider sync or client ingest. */
     externalId: text("external_id"),
+    /** ok = billed/attempted spend; error = failed provider call (cost forced 0). */
+    outcome: text("outcome").$type<UsageOutcome>().notNull().default("ok"),
+    /** Provider error type when outcome=error (e.g. not_found_error). */
+    errorCode: text("error_code"),
+    httpStatus: integer("http_status"),
     tagsJson: text("tags_json", { mode: "json" })
       .$type<UsageTags>()
       .notNull()
@@ -155,6 +164,11 @@ export const usageEvents = sqliteTable(
     index("usage_events_org_provider_occurred_idx").on(
       t.organizationId,
       t.provider,
+      t.occurredAt,
+    ),
+    index("usage_events_org_outcome_occurred_idx").on(
+      t.organizationId,
+      t.outcome,
       t.occurredAt,
     ),
     index("usage_events_org_tag_project_idx").on(

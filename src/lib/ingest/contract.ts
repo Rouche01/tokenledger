@@ -10,7 +10,7 @@ import {
   RESPONSE_KINDS,
 } from "@/lib/ingest/from-response/dispatch";
 
-export const INGEST_CONTRACT_VERSION = 7 as const;
+export const INGEST_CONTRACT_VERSION = 8 as const;
 
 export const INGEST_ENV = {
   url: "TOKENLEDGER_URL",
@@ -31,7 +31,7 @@ export const INGEST_ENDPOINTS = {
     method: "POST",
     path: "/api/ingest",
     summary:
-      "Hand-built or non-token spend (Fal images, Ollama, custom units). Set unitType, units, costUsd when known; pass externalId for idempotency.",
+      "Hand-built or non-token spend (Fal images, Ollama, custom units). Set unitType, units, costUsd when known; pass externalId for idempotency. For failed provider calls set outcome=error (+ optional errorCode, httpStatus); cost is forced to 0 and excluded from money totals.",
   },
   fromResponse: {
     method: "POST",
@@ -108,6 +108,9 @@ export const INGEST_HYBRID_ATTRIBUTION =
 export const INGEST_PRICING_RULE =
   "Omit costUsd → Tokenledger estimates from public list rates when model + tokens/units are known; otherwise stores 0 (unknown). Prefer provider-reported costUsd whenever available. Estimates are dogfood-grade, not invoices.";
 
+export const INGEST_OUTCOME_RULE =
+  'Default outcome is "ok" (spend). Set outcome="error" on failed provider calls (retired model, 4xx/5xx). costUsd is forced to 0; default unitType=request, units=1. Pass errorCode (e.g. not_found_error) and httpStatus when known. Error rows are excluded from MTD/budgets; recurring clusters can surface on Overview and via provider_error alerts.';
+
 export const INGEST_NON_GOALS = [
   "Runtime npm/pypi client SDK (apps use fetch + soft-enable helper)",
   "Universal webhook that accepts arbitrary provider JSON without an explicit adapter",
@@ -128,6 +131,7 @@ export type IngestContract = {
   softEnable: typeof INGEST_SOFT_ENABLE;
   hybridAttribution: typeof INGEST_HYBRID_ATTRIBUTION;
   pricing: typeof INGEST_PRICING_RULE;
+  outcome: typeof INGEST_OUTCOME_RULE;
   nonGoals: typeof INGEST_NON_GOALS;
 };
 
@@ -149,6 +153,7 @@ export function getIngestContract(): IngestContract {
     softEnable: INGEST_SOFT_ENABLE,
     hybridAttribution: INGEST_HYBRID_ATTRIBUTION,
     pricing: INGEST_PRICING_RULE,
+    outcome: INGEST_OUTCOME_RULE,
     nonGoals: INGEST_NON_GOALS,
   };
 }
@@ -214,6 +219,10 @@ ${contract.hybridAttribution}
 ## Pricing (omit costUsd)
 
 ${contract.pricing}
+
+## Failure outcome
+
+${contract.outcome}
 
 ## Non-goals
 
@@ -297,6 +306,27 @@ export function curlEventExample(
     "unitType":"image",
     "units":1,
     "externalId":"fal-req-…"
+  }'`;
+}
+
+/** Failed provider call (retired model, 4xx) — excluded from spend totals. */
+export function curlFailureEventExample(
+  baseUrl: string = INGEST_ENV.defaultUrl,
+): string {
+  const { path } = INGEST_ENDPOINTS.event;
+  return `curl -s -X POST ${baseUrl}${path} \\
+  -H 'content-type: application/json' \\
+  -H "authorization: Bearer $${INGEST_ENV.secret}" \\
+  -d '{
+    "provider":"anthropic",
+    "model":"claude-sonnet-4-5-20250929",
+    "project":"stylens",
+    "keyLabel":"stylens",
+    "agent":"style-analysis",
+    "source":"middleware",
+    "outcome":"error",
+    "errorCode":"not_found_error",
+    "httpStatus":404
   }'`;
 }
 

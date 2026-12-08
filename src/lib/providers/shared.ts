@@ -51,6 +51,9 @@ export function upsertUsageEvent(row: {
   units?: number | null;
   externalId: string;
   tags: UsageTags;
+  outcome?: "ok" | "error";
+  errorCode?: string | null;
+  httpStatus?: number | null;
 }) {
   if (Number.isNaN(row.occurredAt.getTime())) {
     throw new Error(`Invalid occurredAt for ${row.externalId}`);
@@ -58,6 +61,12 @@ export function upsertUsageEvent(row: {
   const hot = hotTagsFrom(row.tags);
   const unitType = row.unitType ?? "tokens";
   const providerId = row.providerId ?? null;
+  const outcome = row.outcome ?? "ok";
+  const errorCode = row.errorCode?.trim() || null;
+  const httpStatus =
+    row.httpStatus != null && Number.isFinite(row.httpStatus)
+      ? Math.trunc(row.httpStatus)
+      : null;
   db.insert(usageEvents)
     .values({
       organizationId: row.organizationId,
@@ -71,6 +80,9 @@ export function upsertUsageEvent(row: {
       unitType,
       units: row.units ?? null,
       externalId: row.externalId,
+      outcome,
+      errorCode,
+      httpStatus,
       tagsJson: row.tags,
       ...hot,
     })
@@ -88,6 +100,9 @@ export function upsertUsageEvent(row: {
         outputTokens: row.outputTokens ?? null,
         unitType,
         units: row.units ?? null,
+        outcome,
+        errorCode,
+        httpStatus,
         tagsJson: row.tags,
         providerId,
         ...hot,
