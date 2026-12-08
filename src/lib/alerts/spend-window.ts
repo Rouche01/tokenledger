@@ -7,7 +7,10 @@ import {
   type BudgetPeriod,
   type BudgetScope,
 } from "@/db/schema";
-import { excludeSmokeClause } from "@/lib/analytics/attribution";
+import {
+  excludeErrorOutcomeClause,
+  excludeSmokeClause,
+} from "@/lib/analytics/attribution";
 
 export function periodStart(period: BudgetPeriod, now = new Date()): Date {
   if (period === "daily") {
@@ -65,6 +68,7 @@ export function sumSpendUsd(input: {
   const parts = [
     eq(usageEvents.organizationId, input.organizationId),
     excludeSmokeClause(),
+    excludeErrorOutcomeClause(),
     gte(usageEvents.occurredAt, input.from),
   ];
   if (input.to) parts.push(lt(usageEvents.occurredAt, input.to));

@@ -26,6 +26,9 @@ export type ActivityRawRow = {
   source: string | null;
   agent: string | null;
   feature: string | null;
+  outcome: "ok" | "error";
+  errorCode: string | null;
+  httpStatus: number | null;
 };
 
 export type ActivityRollupRow = {
@@ -93,6 +96,9 @@ function toRawRow(e: typeof usageEvents.$inferSelect): ActivityRawRow {
     source: e.tagSource,
     agent: e.tagAgent,
     feature: e.tagFeature,
+    outcome: e.outcome === "error" ? "error" : "ok",
+    errorCode: e.errorCode ?? null,
+    httpStatus: e.httpStatus ?? null,
   };
 }
 
@@ -126,7 +132,10 @@ export async function getRecentActivity(
   await connection();
   const pageSize = activityPageSize(groupBy);
   const take = Math.max(pageSize, limit ?? pageSize);
-  const where = filterClauseHybridForProjectFilter(organizationId, filters);
+  // Raw includes outcome=error rows; model / model-day stay money-clean.
+  const where = filterClauseHybridForProjectFilter(organizationId, filters, {
+    includeErrors: groupBy === "raw",
+  });
 
   // Period-scoped Overview: load matching events so totals stay accurate.
   const events = db

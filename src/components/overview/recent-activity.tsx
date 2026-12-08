@@ -150,8 +150,8 @@ export function RecentActivity({
             </h2>
             <p className="text-sm text-muted-foreground">
               {groupBy === "raw"
-                ? "Raw rows · provider endpoints stay granular"
-                : "Rollups merge across agents and features · attribution in detail"}
+                ? "Raw rows · endpoints stay granular · failed calls show an error badge"
+                : "Rollups merge across agents and features · attribution in detail · errors excluded"}
             </p>
           </div>
           <div
@@ -336,6 +336,10 @@ function RawTable({ rows }: { rows: ActivityRollupRow[] }) {
           {rows.map((r) => {
             const c = r.children[0]!;
             const chips = attributionChips(c);
+            const isError = c.outcome === "error";
+            const errorLabel =
+              c.errorCode?.trim() ||
+              (c.httpStatus != null ? `HTTP ${c.httpStatus}` : "error");
             return (
               <tr key={r.key} className="border-b border-border/70">
                 <td
@@ -344,8 +348,23 @@ function RawTable({ rows }: { rows: ActivityRollupRow[] }) {
                 >
                   {formatUsageDay(c.day)}
                 </td>
-                <td className="max-w-[14rem] truncate px-4 py-2 font-mono text-xs">
-                  {c.model ?? "—"}
+                <td className="max-w-[14rem] px-4 py-2 font-mono text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate">{c.model ?? "—"}</span>
+                    {isError ? (
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 border-destructive/40 font-normal text-destructive"
+                        title={
+                          c.httpStatus != null
+                            ? `${errorLabel} · HTTP ${c.httpStatus}`
+                            : errorLabel
+                        }
+                      >
+                        {errorLabel}
+                      </Badge>
+                    ) : null}
+                  </div>
                 </td>
                 <td className="px-4 py-2 text-xs text-muted-foreground">
                   {c.endpoint
@@ -353,10 +372,18 @@ function RawTable({ rows }: { rows: ActivityRollupRow[] }) {
                     : c.provider}
                 </td>
                 <td className="px-4 py-2 text-right font-mono text-xs tabular-nums text-muted-foreground">
-                  {formatTokens((c.inputTokens ?? 0) + (c.outputTokens ?? 0))}
+                  {isError
+                    ? "—"
+                    : formatTokens(
+                        (c.inputTokens ?? 0) + (c.outputTokens ?? 0),
+                      )}
                 </td>
                 <td className="px-4 py-2 text-right font-mono text-xs tabular-nums">
-                  {formatUsdCompact(c.costUsd)}
+                  {isError ? (
+                    <span className="text-muted-foreground">$0</span>
+                  ) : (
+                    formatUsdCompact(c.costUsd)
+                  )}
                 </td>
                 <td className="px-4 py-2">
                   {chips.length > 0 ? (

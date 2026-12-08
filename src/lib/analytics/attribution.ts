@@ -55,6 +55,14 @@ export function excludeSmokeClause(): SQL {
   )!;
 }
 
+/**
+ * Hide failed provider calls from money health / budgets / spend rollups.
+ * Recent raw activity includes them separately so ops can still spot failures.
+ */
+export function excludeErrorOutcomeClause(): SQL {
+  return eq(usageEvents.outcome, "ok");
+}
+
 export function attributionModeFromHasIngest(
   hasIngest: boolean,
 ): AttributionMode {

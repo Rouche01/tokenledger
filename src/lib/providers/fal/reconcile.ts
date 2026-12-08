@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { usageEvents } from "@/db/schema";
 import {
   PROVIDER_SYNC_SOURCE,
+  excludeErrorOutcomeClause,
   excludeSmokeClause,
   ingestSourceClause,
 } from "@/lib/analytics/attribution";
@@ -219,6 +220,7 @@ export function countPendingFalIngestBilling(organizationId: string): number {
         eq(usageEvents.provider, FAL_SLUG),
         ingestSourceClause(),
         excludeSmokeClause(),
+        excludeErrorOutcomeClause(),
         eq(usageEvents.costUsd, 0),
         or(gt(usageEvents.units, 0), sql`${usageEvents.units} is null`),
       ),

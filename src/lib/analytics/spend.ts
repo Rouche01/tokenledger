@@ -7,6 +7,7 @@ import { getEffectiveBalance } from "@/lib/balances";
 
 import {
   attributionModeFromHasIngest,
+  excludeErrorOutcomeClause,
   excludeSmokeClause,
   ingestSourceClause,
   projectKey,
@@ -45,11 +46,13 @@ function daysAgoUtc(days: number, d = new Date()): Date {
 function filterClause(
   organizationId: string,
   filters: SpendFilters = {},
+  opts: { includeErrors?: boolean } = {},
 ): SQL | undefined {
   const parts: SQL[] = [
     eq(usageEvents.organizationId, organizationId),
     excludeSmokeClause(),
   ];
+  if (!opts.includeErrors) parts.push(excludeErrorOutcomeClause());
   if (filters.provider) parts.push(eq(usageEvents.provider, filters.provider));
   if (filters.project) parts.push(eq(usageEvents.tagProject, filters.project));
   if (filters.model) parts.push(eq(usageEvents.model, filters.model));
@@ -81,9 +84,11 @@ function hasIngestInScope(
 export function filterClauseHybridForProjectFilter(
   organizationId: string,
   filters: SpendFilters,
+  opts: { includeErrors?: boolean } = {},
 ): SQL | undefined {
-  const base = filterClause(organizationId, filters);
+  const base = filterClause(organizationId, filters, opts);
   if (!filters.project) return base;
+  // hasIngestInScope uses money filters (errors excluded) so hybrid mode stays honest.
   const source = hasIngestInScope(organizationId, filters)
     ? ingestSourceClause()
     : syncSourceClause();
