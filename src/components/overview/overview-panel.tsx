@@ -21,6 +21,7 @@ import {
   getSpendByProject,
   getSpendByProvider,
 } from "@/lib/analytics/spend";
+import { getVolumeByModel } from "@/lib/analytics/volume";
 import { requireActiveOrgForPage } from "@/lib/auth/org";
 import { parseMonthParam } from "@/lib/dates";
 import { formatUsd, formatUsdCompact } from "@/lib/money";
@@ -85,6 +86,7 @@ export async function OverviewPanel({
     byProvider,
     byProject,
     byModel,
+    byModelVolume,
     daily,
     balances,
     options,
@@ -97,6 +99,7 @@ export async function OverviewPanel({
     getSpendByProvider(organizationId, filters),
     getSpendByProject(organizationId, filters),
     getSpendByModel(organizationId, filters),
+    getVolumeByModel(organizationId, filters),
     getDailySpend(organizationId, filters),
     getLatestBalances(organizationId),
     getFilterOptions(organizationId),
@@ -329,17 +332,19 @@ export async function OverviewPanel({
               value: r.total,
             }))}
           />
-          <ExploreBreakdown
-            title="By model"
-            periodLabel={period.label}
-            entityNoun="models"
-            rows={byModel.map((r) => ({
-              key: r.model,
-              label: r.model,
-              value: r.total,
-            }))}
-            badge="provider_sync"
-          />
+          <div data-volume-models={byModelVolume.length}>
+            <ExploreBreakdown
+              title="By model"
+              periodLabel={period.label}
+              entityNoun="models"
+              rows={byModel.map((r) => ({
+                key: r.model,
+                label: r.model,
+                value: r.total,
+              }))}
+              badge="provider_sync"
+            />
+          </div>
         </div>
       </section>
 
