@@ -5,7 +5,12 @@ import { providers, type UsageTags } from "@/db/schema";
 import { mergeTags } from "@/db/tags";
 import { decryptSecret } from "@/lib/crypto";
 
-import { AnthropicApiError, fetchAllCostReport } from "./client";
+import {
+  AnthropicApiError,
+  fetchAllCostReport,
+  fetchAllUsageReport,
+} from "./client";
+import type { AnthropicUsageResult } from "./types";
 import {
   getPrimaryProvider,
   listKeyedProviders,
@@ -24,6 +29,7 @@ export type AnthropicSyncResult = {
   providerId: number;
   keyLabel: string;
   costRows: number;
+  usageRows: number;
   daysSynced: number;
   totalUsd: number;
 };
@@ -63,6 +69,31 @@ function costExternalId(
     description ?? "na",
   ];
   return parts.join(":").slice(0, 240);
+}
+
+function usageExternalId(providerId: number, day: string, model: string): string {
+  return `anthropic:${providerId}:usage:${day}:${model}`.slice(0, 240);
+}
+
+function nTokens(value: number | null | undefined): number {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function usageTokens(row: AnthropicUsageResult): {
+  inputTokens: number;
+  outputTokens: number;
+} {
+  const cacheWrite =
+    nTokens(row.cache_creation?.ephemeral_1h_input_tokens) +
+    nTokens(row.cache_creation?.ephemeral_5m_input_tokens);
+  return {
+    inputTokens:
+      nTokens(row.uncached_input_tokens) +
+      cacheWrite +
+      nTokens(row.cache_read_input_tokens),
+    outputTokens: nTokens(row.output_tokens),
+  };
 }
 
 export async function syncAnthropicProvider(
@@ -140,17 +171,70 @@ export async function syncAnthropicProvider(
       }
     }
 
+    const usageBuckets = await fetchAllUsageReport({
+      apiKey,
+      startingAt: starting.toISOString(),
+      endingAt: ending.toISOString(),
+    });
+
+    const usageByDayModel = new Map<
+      string,
+      { day: string; model: string; inputTokens: number; outputTokens: number }
+    >();
+    for (const bucket of usageBuckets) {
+      const day = utcDateString(new Date(bucket.starting_at));
+      if (!noonUtc(day)) continue;
+      days.add(day);
+
+      for (const row of bucket.results ?? []) {
+        const model = row.model?.trim() || "unknown";
+        const tokens = usageTokens(row);
+        if (tokens.inputTokens + tokens.outputTokens === 0) continue;
+        const key = `${day}:${model}`;
+        const existing = usageByDayModel.get(key);
+        if (existing) {
+          existing.inputTokens += tokens.inputTokens;
+          existing.outputTokens += tokens.outputTokens;
+        } else {
+          usageByDayModel.set(key, { day, model, ...tokens });
+        }
+      }
+    }
+
+    let usageRows = 0;
+    for (const row of usageByDayModel.values()) {
+      const occurredAt = noonUtc(row.day);
+      if (!occurredAt) continue;
+      upsertUsageEvent({
+        organizationId: provider.organizationId,
+        providerSlug: ANTHROPIC_SLUG,
+        providerId: provider.id,
+        model: row.model,
+        costUsd: 0,
+        occurredAt,
+        inputTokens: row.inputTokens,
+        outputTokens: row.outputTokens,
+        unitType: "tokens",
+        units: null,
+        externalId: usageExternalId(provider.id, row.day, row.model),
+        tags,
+      });
+      usageRows += 1;
+    }
+
     recordBalance(provider.id, null, "api", provider.organizationId);
     markSyncOk(provider.id, {
       costRows,
+      usageRows,
       daysSynced: days.size,
-      mode: "cost_report",
+      mode: "cost_and_usage_report",
     });
 
     return {
       providerId: provider.id,
       keyLabel: provider.keyLabel,
       costRows,
+      usageRows,
       daysSynced: days.size,
       totalUsd,
     };

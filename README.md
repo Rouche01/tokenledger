@@ -38,7 +38,7 @@ Keys are stored **encrypted in SQLite** (dashboard / API). Only `TOKENLEDGER_MAS
 |----------|----------|------|
 | **OpenRouter** | Normal or management key | Usage + credits; management key unlocks per-model `/activity` |
 | **OpenAI** | **Admin** API key (`sk-admin…`, `api.usage.read`) | Org costs (recent window, by line item) |
-| **Anthropic** | **Admin** API key (`sk-ant-admin…`) | Cost report; no public remaining-balance API |
+| **Anthropic** | **Admin** API key (`sk-ant-admin…`) | Cost report + messages usage tokens; no public remaining-balance API |
 | **Fal** | Key with **BILLING** preset (`billing:usage:read`) | Billing events + prepaid wallet |
 | **Gemini** | AI Studio / Gemini API key | Verifies key only — **no usage API**; spend via tagged ingest |
 
@@ -337,7 +337,7 @@ Guide → Sync & ingest has the same recipe. npm publish / HTTP MCP (`TOKENLEDGE
 | `npm run db:studio` | Drizzle Studio |
 | `npm run sync:openrouter` | Sync OpenRouter from DB |
 | `npm run sync:openai` | Sync OpenAI org costs from DB |
-| `npm run sync:anthropic` | Sync Anthropic cost report from DB |
+| `npm run sync:anthropic` | Sync Anthropic cost report + messages usage tokens from DB |
 | `npm run sync:gemini` | Verify Gemini key (no usage pull) |
 | `npm run sync:replicate` | Verify Replicate token (no bill pull) |
 | `npm run sync:jina` | Verify Jina key (tiny embeddings probe) |

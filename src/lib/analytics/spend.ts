@@ -43,7 +43,7 @@ function daysAgoUtc(days: number, d = new Date()): Date {
 }
 
 /** Base filters without hybrid source selection (money-health queries use this). */
-function filterClause(
+export function filterClause(
   organizationId: string,
   filters: SpendFilters = {},
   opts: { includeErrors?: boolean } = {},

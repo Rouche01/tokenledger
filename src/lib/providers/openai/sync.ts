@@ -41,6 +41,52 @@ function costExternalId(
   return `openai:${providerId}:cost:${day}:${lineItem}`;
 }
 
+/** Map cost-report quantity onto token columns when the line is billed in tokens. */
+function volumeFromCostRow(row: {
+  line_item?: string | null;
+  quantity?: number | null;
+  quantity_unit?: string | null;
+}): {
+  inputTokens: number | null;
+  outputTokens: number | null;
+  units: number | null;
+  unitType: "tokens" | "image" | "request";
+} {
+  const quantity =
+    row.quantity != null && Number.isFinite(Number(row.quantity))
+      ? Number(row.quantity)
+      : null;
+  const unit = (row.quantity_unit ?? "").trim().toLowerCase();
+  const line = (row.line_item ?? "").toLowerCase();
+  const tokenUnit =
+    unit === "tokens" ||
+    unit === "token" ||
+    (!unit && /\b(input|output|cached)\b/.test(line));
+
+  if (tokenUnit && quantity != null) {
+    const isOutput = /\boutput\b/.test(line);
+    return {
+      inputTokens: isOutput ? null : quantity,
+      outputTokens: isOutput ? quantity : null,
+      units: null,
+      unitType: "tokens",
+    };
+  }
+
+  const unitType =
+    unit === "image" || unit === "images"
+      ? "image"
+      : quantity != null
+        ? "request"
+        : "tokens";
+  return {
+    inputTokens: null,
+    outputTokens: null,
+    units: quantity,
+    unitType,
+  };
+}
+
 export async function syncOpenAIProvider(
   providerId: number,
   organizationId?: string,
@@ -85,6 +131,7 @@ export async function syncOpenAIProvider(
         const amount = Number(row.amount?.value ?? 0);
         if (!Number.isFinite(amount) || amount === 0) continue;
         const lineItem = row.line_item ?? "total";
+        const volume = volumeFromCostRow(row);
         upsertUsageEvent({
           organizationId: provider.organizationId,
           providerSlug: OPENAI_SLUG,
@@ -92,7 +139,10 @@ export async function syncOpenAIProvider(
           model: modelFromLineItem(lineItem),
           costUsd: amount,
           occurredAt,
-          units: row.quantity ?? null,
+          inputTokens: volume.inputTokens,
+          outputTokens: volume.outputTokens,
+          unitType: volume.unitType,
+          units: volume.units,
           externalId: costExternalId(provider.id, day, lineItem),
           tags,
         });
