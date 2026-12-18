@@ -36,6 +36,7 @@ import { ExploreFilters } from "./explore-filters";
 import { ProviderErrorStrip } from "./provider-error-strip";
 import { RecentActivity } from "./recent-activity";
 import { RelativeSync } from "./relative-sync";
+import { ShareVolumeBoard } from "./share-volume-board";
 
 /** Max connection rows on Overview before "+N more". */
 const OVERVIEW_CONNECTIONS_CAP = 3;
@@ -332,19 +333,24 @@ export async function OverviewPanel({
               value: r.total,
             }))}
           />
-          <div data-volume-models={byModelVolume.length}>
-            <ExploreBreakdown
-              title="By model"
-              periodLabel={period.label}
-              entityNoun="models"
-              rows={byModel.map((r) => ({
-                key: r.model,
-                label: r.model,
-                value: r.total,
-              }))}
-              badge="provider_sync"
-            />
-          </div>
+          <ExploreBreakdown
+            title="By model"
+            periodLabel={period.label}
+            entityNoun="models"
+            rows={byModel.map((r) => ({
+              key: r.model,
+              label: r.model,
+              value: r.total,
+            }))}
+            badge="provider_sync"
+            headerAction={
+              <ShareVolumeBoard
+                rows={byModelVolume}
+                periodLabel={period.label}
+                monthKey={period.key}
+              />
+            }
+          />
         </div>
       </section>
 

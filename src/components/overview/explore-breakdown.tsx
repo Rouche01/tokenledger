@@ -1,7 +1,13 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,6 +29,7 @@ export function ExploreBreakdown({
   entityNoun,
   rows,
   badge,
+  headerAction,
 }: {
   title: string;
   /** e.g. "November 2026" — shown in the detail dialog. */
@@ -31,6 +38,8 @@ export function ExploreBreakdown({
   entityNoun: string;
   rows: ExploreBreakdownRow[];
   badge?: string;
+  /** Optional control beside the card title (e.g. Share volume). */
+  headerAction?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -52,7 +61,10 @@ export function ExploreBreakdown({
   return (
     <>
       <Card className="border-border p-5 shadow-xs">
-        <h3 className="text-base font-semibold">{title}</h3>
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-base font-semibold">{title}</h3>
+          {headerAction}
+        </div>
         <div className="mt-5 flex flex-col gap-4">
           {rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No data</p>
