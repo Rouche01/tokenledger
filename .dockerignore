@@ -1,0 +1,15 @@
+.git
+.cursor
+.next
+node_modules
+coverage
+data/*.db
+data/*.db-*
+data/sync.lock
+.env
+.env.*
+!.env.example
+!.env.production.example
+*.pem
+.DS_Store
+npm-debug.log*

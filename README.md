@@ -21,6 +21,20 @@ npm run dev
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000), sign in → **Connect** a provider → **Sync**.
 
+## Hosted (Docker)
+
+Production packaging lives in `Dockerfile` and `docker-compose.yml`. The container listens on `0.0.0.0:3000`, publishes **only** `127.0.0.1:8081`, stores SQLite on the `./data` volume, and runs Drizzle migrations on start.
+
+```bash
+cp .env.production.example .env
+# keep the existing TOKENLEDGER_MASTER_KEY if you are migrating a local DB
+docker compose build
+docker compose up -d
+curl -sI http://127.0.0.1:8081/login
+```
+
+Caddy, SQLite copy, and the systemd cron timer are host cutover steps, not part of the image build. Local `npm start` still binds `127.0.0.1`.
+
 ## Access & workspaces (invite-only multi-tenant)
 
 Tokenledger uses **Better Auth** with **invite-only multi-tenant organizations** — public self-serve registration is disabled (ready for public signup later without schema rework).
@@ -419,7 +433,7 @@ Shippable for local personal / small-team use:
 - Tagged ingest API + CLI; hybrid attribution (By project prefers ingest, else sync)
 - In-app Guide at `/guide`
 
-Possible next: hosted deploy notes.
+Hosted packaging: Docker Compose on the ThinkPad homelab, Caddy `tokenledger.hsv`, systemd HTTP cron.
 
 **Bill-sync reality:** Replicate / Jina / Gemini still have no public usage-cost API on API keys (verify-only). DeepSeek syncs prepaid USD balance only. Fal is the dual-path slug that reconciles billing → tagged ingest after sync.
 
