@@ -19,7 +19,10 @@
   --input: #d5e3dc;
   --ring: #0b6b5a;
   --chart-1: #0b6b5a;
+  --chart-2: #3f8f62;
   --chart-3: #b45309;
+  --chart-4: #c45c26;
+  --chart-5: #6b5ea8;
   --radius: 0.5rem;
 }
 
@@ -41,7 +44,10 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 2px);

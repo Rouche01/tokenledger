@@ -12,6 +12,7 @@ import {
 } from "./spend";
 
 export type ModelVolumeRow = {
+  provider: string;
   model: string;
   /** Mapped tokens: input+output, or OpenAI-style token quantities in units. */
   tokens: number;
@@ -104,8 +105,8 @@ export function filterClauseVolumeByModel(
 }
 
 /**
- * Volume-by-model for privacy-safe share boards.
- * Does not return costUsd.
+ * Volume-by-model for the share snapshot.
+ * Does not return costUsd. Groups by provider + model so ids do not collide.
  */
 export async function getVolumeByModel(
   organizationId: string,
@@ -115,6 +116,7 @@ export async function getVolumeByModel(
   const where = filterClauseVolumeByModel(organizationId, filters);
   return db
     .select({
+      provider: usageEvents.provider,
       model: usageEvents.model,
       tokens: sql<number>`coalesce(sum(${mappedTokensSql}), 0)`,
       requests: sql<number>`coalesce(sum(${mappedRequestsSql}), 0)`,
@@ -122,11 +124,11 @@ export async function getVolumeByModel(
     })
     .from(usageEvents)
     .where(where)
-    .groupBy(usageEvents.model)
+    .groupBy(usageEvents.provider, usageEvents.model)
     .orderBy(desc(sql`sum(${mappedTokensSql})`))
-    .limit(100)
     .all()
     .map((r) => ({
+      provider: r.provider,
       model: r.model ?? "(rollup)",
       tokens: Number(r.tokens),
       requests: Number(r.requests),
