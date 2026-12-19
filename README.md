@@ -374,6 +374,7 @@ npm run alerts:check
 
 # One-shot Telegram ping (uses a saved telegram rule, or TELEGRAM_* env)
 npm run alerts:test-telegram
+# Dashboard: Budgets & alerts → Send test on the rule form or a saved rule
 # TELEGRAM_CHAT_ID=123 npm run alerts:test-telegram
 # npm run alerts:test-telegram -- --chat-id=123 --message="hello"
 ```

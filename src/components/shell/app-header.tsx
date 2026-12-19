@@ -53,6 +53,8 @@ export function AppHeader() {
     pathname.startsWith("/invite/");
   const onGuide = pathname === "/guide" || pathname.startsWith("/guide/");
   const onOverview = pathname === "/";
+  const onBudgets =
+    pathname === "/budgets" || pathname.startsWith("/budgets/");
   const onConnections =
     pathname === "/connections" || pathname.startsWith("/connections/");
   const onSettings =
@@ -149,6 +151,18 @@ export function AppHeader() {
               Overview
             </Link>
             <Link
+              href="/budgets"
+              aria-current={onBudgets ? "page" : undefined}
+              className={cn(
+                "inline-flex h-8 items-center rounded-md px-2 text-xs font-medium",
+                onBudgets
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Budgets
+            </Link>
+            <Link
               href="/guide"
               aria-current={onGuide ? "page" : undefined}
               className={cn(
@@ -216,6 +230,20 @@ export function AppHeader() {
                   )}
                 >
                   Overview
+                </Link>
+                <Link
+                  href="/budgets"
+                  role="menuitem"
+                  onClick={() => setMenuOpen(false)}
+                  aria-current={onBudgets ? "page" : undefined}
+                  className={cn(
+                    "flex items-center px-3 py-2.5 text-sm",
+                    onBudgets
+                      ? "font-medium text-foreground"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                  )}
+                >
+                  Budgets
                 </Link>
                 <Link
                   href="/guide"

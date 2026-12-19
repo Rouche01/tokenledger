@@ -55,6 +55,8 @@ export function BudgetsView({
   const [ok, setOk] = useState<string | null>(null);
   const [showBudgetForm, setShowBudgetForm] = useState(false);
   const [showRuleForm, setShowRuleForm] = useState(false);
+  const [testingDraft, setTestingDraft] = useState(false);
+  const [testingRuleId, setTestingRuleId] = useState<number | null>(null);
 
   const [budgetName, setBudgetName] = useState("Monthly global");
   const [budgetAmount, setBudgetAmount] = useState("50");
@@ -112,6 +114,51 @@ export function BudgetsView({
     setShowBudgetForm(false);
     setOk(`Budget “${body.budget.name}” created`);
     refresh();
+  }
+
+  async function sendTest(payload: Record<string, unknown>) {
+    setError(null);
+    setOk(null);
+    const res = await fetch("/api/alerts/test", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(body.error ?? "Test alert failed");
+      return false;
+    }
+    setOk(`Test alert sent via ${body.channel ?? "channel"}`);
+    return true;
+  }
+
+  async function sendDraftTest() {
+    if (!target.trim()) {
+      setError("Enter a channel target before sending a test");
+      return;
+    }
+    setTestingDraft(true);
+    try {
+      const payload: Record<string, unknown> = {
+        channel,
+        target: target.trim(),
+        kind: ruleKind,
+      };
+      if (botToken) payload.botToken = botToken;
+      await sendTest(payload);
+    } finally {
+      setTestingDraft(false);
+    }
+  }
+
+  async function sendSavedRuleTest(ruleId: number) {
+    setTestingRuleId(ruleId);
+    try {
+      await sendTest({ ruleId });
+    } finally {
+      setTestingRuleId(null);
+    }
   }
 
   async function createRule(e: React.FormEvent) {
@@ -375,8 +422,16 @@ export function BudgetsView({
               this many times in the window (default 3 / 24h).
             </p>
           ) : null}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button type="submit">Save rule</Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={testingDraft || !target.trim()}
+              onClick={() => void sendDraftTest()}
+            >
+              {testingDraft ? "Sending…" : "Send test"}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -385,6 +440,10 @@ export function BudgetsView({
               Cancel
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Send test checks this channel now. It does not save the rule or
+            count as a real alert.
+          </p>
         </form>
       ) : null}
 
@@ -515,6 +574,14 @@ export function BudgetsView({
                           checked={r.enabled}
                           onCheckedChange={(v) => toggleRule(r.id, v)}
                         />
+                        <button
+                          type="button"
+                          className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-40"
+                          disabled={testingRuleId === r.id}
+                          onClick={() => void sendSavedRuleTest(r.id)}
+                        >
+                          {testingRuleId === r.id ? "Sending…" : "Send test"}
+                        </button>
                         <button
                           type="button"
                           className="text-xs text-muted-foreground hover:text-destructive"
