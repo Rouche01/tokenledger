@@ -35,6 +35,8 @@ curl -sI http://127.0.0.1:8081/login
 
 Caddy, SQLite copy, and the systemd cron timer are host cutover steps, not part of the image build. Local `npm start` still binds `127.0.0.1`.
 
+`BETTER_AUTH_URL` is the canonical dashboard origin. If the same app is also served on another hostname, set `BETTER_AUTH_TRUSTED_ORIGINS` to the extra origins, comma-separated. After `https://tokenledger.theemate.com` is live, keep `https://tokenledger.hsv` in that list so the private dashboard can still sign in.
+
 ## Access & workspaces (invite-only multi-tenant)
 
 Tokenledger uses **Better Auth** with **invite-only multi-tenant organizations** — public self-serve registration is disabled (ready for public signup later without schema rework).
@@ -433,7 +435,7 @@ Shippable for local personal / small-team use:
 - Tagged ingest API + CLI; hybrid attribution (By project prefers ingest, else sync)
 - In-app Guide at `/guide`
 
-Hosted packaging: Docker Compose on the ThinkPad homelab, Caddy `tokenledger.hsv`, systemd HTTP cron.
+Hosted packaging: Docker Compose on the ThinkPad homelab, Caddy `tokenledger.hsv`, systemd HTTP cron. Public hostname cutover uses `BETTER_AUTH_URL` plus `BETTER_AUTH_TRUSTED_ORIGINS`.
 
 **Bill-sync reality:** Replicate / Jina / Gemini still have no public usage-cost API on API keys (verify-only). DeepSeek syncs prepaid USD balance only. Fal is the dual-path slug that reconciles billing → tagged ingest after sync.
 

@@ -7,21 +7,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as authSchema from "@/db/auth-schema";
 
-const DEFAULT_AUTH_URL = "http://127.0.0.1:3000";
-
-function resolveBaseUrl(): string {
-  const configured = process.env.BETTER_AUTH_URL?.trim();
-  return configured ? configured.replace(/\/$/, "") : DEFAULT_AUTH_URL;
-}
-
-function resolveTrustedOrigins(): string[] {
-  const origins = new Set<string>([
-    "http://127.0.0.1:3000",
-    "http://localhost:3000",
-    resolveBaseUrl(),
-  ]);
-  return Array.from(origins);
-}
+import { resolveBaseUrl, resolveTrustedOrigins } from "./origins";
 
 export const auth = betterAuth({
   baseURL: resolveBaseUrl(),
