@@ -1,5 +1,6 @@
 .git
 .cursor
+cron-sync.sh
 .next
 node_modules
 coverage

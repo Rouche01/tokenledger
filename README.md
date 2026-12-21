@@ -33,7 +33,7 @@ docker compose up -d
 curl -sI http://127.0.0.1:8081/login
 ```
 
-Caddy, SQLite copy, and the systemd cron timer are host cutover steps, not part of the image build. Local `npm start` still binds `127.0.0.1`.
+Caddy, SQLite copy, and the systemd cron timer are host cutover steps, not part of the image build. Hosted systemd runs [`cron-sync.sh`](cron-sync.sh), which loads `/opt/tokenledger/.env` and POSTs `http://127.0.0.1:8081/api/cron/sync`. Local `npm start` still binds `127.0.0.1`.
 
 `BETTER_AUTH_URL` is the canonical dashboard origin. If the same app is also served on another hostname, set `BETTER_AUTH_TRUSTED_ORIGINS` to the extra origins, comma-separated. After `https://tokenledger.theemate.com` is live, keep `https://tokenledger.hsv` in that list so the private dashboard can still sign in.
 
